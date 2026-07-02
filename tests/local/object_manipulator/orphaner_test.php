@@ -71,9 +71,9 @@ final class orphaner_test extends \tool_objectfs\tests\testcase {
             $object2 = $this->create_duplicated_object(),
             $object3 = $this->create_remote_object(),
         ]);
-        $location1 = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object1->contenthash]);
-        $location2 = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object2->contenthash]);
-        $location3 = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object3->contenthash]);
+        $location1 = manager::get_location_by_hash($object1->contenthash);
+        $location2 = manager::get_location_by_hash($object2->contenthash);
+        $location3 = manager::get_location_by_hash($object3->contenthash);
         $this->assertEquals(OBJECT_LOCATION_ORPHANED, $location1);
         $this->assertEquals(OBJECT_LOCATION_ORPHANED, $location2);
         $this->assertEquals(OBJECT_LOCATION_ORPHANED, $location3);
@@ -117,9 +117,9 @@ final class orphaner_test extends \tool_objectfs\tests\testcase {
             $object2 = $this->create_duplicated_object(),
             $object3 = $this->create_remote_object(),
         ]);
-        $location1 = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object1->contenthash]);
-        $location2 = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object2->contenthash]);
-        $location3 = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object3->contenthash]);
+        $location1 = manager::get_location_by_hash($object1->contenthash);
+        $location2 = manager::get_location_by_hash($object2->contenthash);
+        $location3 = manager::get_location_by_hash($object3->contenthash);
         $this->assertEquals(OBJECT_LOCATION_ORPHANED, $location1);
         $this->assertEquals(OBJECT_LOCATION_ORPHANED, $location2);
         $this->assertEquals(OBJECT_LOCATION_ORPHANED, $location3);
