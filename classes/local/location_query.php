@@ -16,18 +16,40 @@
 
 namespace tool_objectfs\local;
 
-defined('MOODLE_INTERNAL') || die();
-
-require_once(__DIR__ . '/../../lib.php');
-
 /**
- * Builds location conditions for the legacy and bit-column representations.
+ * Maps legacy location values (the dropped `location` column) to the bit columns, for the async migration.
+ *
+ * The OBJECT_LOCATION_* constants are now bitmasks, so legacy values must not use them.
  *
  * @package    tool_objectfs
  * @copyright  Catalyst IT
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class location_query {
+    /** @var int Legacy value for objects only in filedir. */
+    const LEGACY_ORPHANED = -2;
+
+    /** @var int Legacy value for objects only in {files}. */
+    const LEGACY_ERROR = -1;
+
+    /** @var int Legacy value for objects in filedir and {files}. */
+    const LEGACY_LOCAL = 0;
+
+    /** @var int Legacy value for objects in filedir, {files} and remote. */
+    const LEGACY_DUPLICATED = 1;
+
+    /** @var int Legacy value for objects in {files} and remote. */
+    const LEGACY_EXTERNAL = 2;
+
+    /** @var int[] All legacy location values. */
+    const LEGACY_LOCATIONS = [
+        self::LEGACY_ORPHANED,
+        self::LEGACY_ERROR,
+        self::LEGACY_LOCAL,
+        self::LEGACY_DUPLICATED,
+        self::LEGACY_EXTERNAL,
+    ];
+
     /**
      * Whether application queries should use the migrated bit columns.
      *
@@ -38,7 +60,7 @@ class location_query {
     }
 
     /**
-     * Get a SQL condition for a location value.
+     * Get a SQL condition for a legacy or migrated location.
      *
      * @param int $location Legacy location value.
      * @param string $alias Optional table alias.
@@ -54,23 +76,23 @@ class location_query {
     }
 
     /**
-     * Get the bit-column values for a location value.
+     * Get the bit-column values for a legacy location value.
      *
      * @param int $location Legacy location value.
-     * @return array{int, int, int}
+     * @return array{int, int, int} in_filedir, in_mdl_files, in_remote.
      */
     public static function bits(int $location): array {
         return [
-            OBJECT_LOCATION_ORPHANED => [1, 0, 0],
-            OBJECT_LOCATION_ERROR => [0, 1, 0],
-            OBJECT_LOCATION_LOCAL => [1, 1, 0],
-            OBJECT_LOCATION_DUPLICATED => [1, 1, 1],
-            OBJECT_LOCATION_EXTERNAL => [0, 1, 1],
+            self::LEGACY_ORPHANED => [1, 0, 0],
+            self::LEGACY_ERROR => [0, 1, 0],
+            self::LEGACY_LOCAL => [1, 1, 0],
+            self::LEGACY_DUPLICATED => [1, 1, 1],
+            self::LEGACY_EXTERNAL => [0, 1, 1],
         ][$location];
     }
 
     /**
-     * Get a SQL condition for bit columns, regardless of migration state.
+     * Get a SQL condition on the bit columns for a legacy location value.
      *
      * @param int $location Legacy location value.
      * @param string $alias Optional table alias.

@@ -21,7 +21,6 @@ use moodle_exception;
 use stdClass;
 use stored_file;
 use tool_objectfs\local\manager;
-use tool_objectfs\local\object_manipulator\candidates\candidates_finder;
 use tool_objectfs\local\store\object_file_system;
 use tool_objectfs\local\store\signed_url;
 
@@ -180,7 +179,7 @@ abstract class testcase extends \advanced_testcase {
         $file = $this->create_local_file();
         $path = $this->get_local_path_from_storedfile($file);
         unlink($path);
-        manager::update_object_by_hash($file->get_contenthash(), OBJECT_LOCATION_ERROR);
+        manager::update_object_by_hash($file->get_contenthash(), OBJECT_LOCATION_MISSING);
         return $file;
     }
 
@@ -311,7 +310,7 @@ abstract class testcase extends \advanced_testcase {
      */
     protected function create_error_object($content = 'error object content') {
         $file = $this->create_error_file($content);
-        return $this->create_object_record($file, OBJECT_LOCATION_ERROR);
+        return $this->create_object_record($file, OBJECT_LOCATION_MISSING);
     }
 
     /**
@@ -408,8 +407,7 @@ abstract class testcase extends \advanced_testcase {
     protected function objects_contain_hash($contenthash) {
         $config = manager::get_objectfs_config();
         $config->filesystem = get_class($this->filesystem);
-        $candidatesfinder = new candidates_finder($this->manipulator, $config);
-        $candidateobjects = $candidatesfinder->get();
+        $candidateobjects = $this->manipulator::get_candidates($config);
         foreach ($candidateobjects as $candidateobject) {
             if ($contenthash === $candidateobject->contenthash) {
                 return true;

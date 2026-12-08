@@ -112,14 +112,7 @@ class migrate_object_locations extends adhoc_task {
 
             // Set-based update per legacy location value, scoped to this ID range.
             if ($upperid > $lastid) {
-                $locations = [
-                    \OBJECT_LOCATION_ORPHANED => true,
-                    \OBJECT_LOCATION_ERROR => true,
-                    \OBJECT_LOCATION_LOCAL => true,
-                    \OBJECT_LOCATION_DUPLICATED => true,
-                    \OBJECT_LOCATION_EXTERNAL => true,
-                ];
-                foreach (array_keys($locations) as $location) {
+                foreach (location_query::LEGACY_LOCATIONS as $location) {
                     [$infiledir, $inmdlfiles, $inremote] = location_query::bits($location);
                     $DB->execute(
                         'UPDATE {tool_objectfs_objects}
@@ -157,7 +150,7 @@ class migrate_object_locations extends adhoc_task {
                 mtrace("tool_objectfs location bits migration: {$donesofar}/{$total} ({$percent}%) complete.");
             }
 
-            // progress_bar::update() divides by the total, so skip it for an empty table.
+            // Progress bar update divides by the total, so skip it for an empty table.
             if ($this->progress !== null && $total > 0) {
                 $this->progress->update($donesofar, $total, 'tool_objectfs location bits migration:');
             }
@@ -192,21 +185,6 @@ class migrate_object_locations extends adhoc_task {
     }
 
     /**
-     * Legacy location values that have corresponding bit values.
-     *
-     * @return int[]
-     */
-    private static function locations(): array {
-        return [
-            \OBJECT_LOCATION_ORPHANED,
-            \OBJECT_LOCATION_ERROR,
-            \OBJECT_LOCATION_LOCAL,
-            \OBJECT_LOCATION_DUPLICATED,
-            \OBJECT_LOCATION_EXTERNAL,
-        ];
-    }
-
-    /**
      * Count rows whose bits disagree with the legacy location, or whose filesize is missing despite a {files} row.
      *
      * @return int
@@ -215,7 +193,7 @@ class migrate_object_locations extends adhoc_task {
         global $DB;
 
         $conditions = [];
-        foreach (self::locations() as $location) {
+        foreach (location_query::LEGACY_LOCATIONS as $location) {
             $conditions[] = '(location = ' . $location . ' AND NOT (' . location_query::bit_condition($location) . '))';
         }
         $inconsistent = $DB->count_records_select('tool_objectfs_objects', implode(' OR ', $conditions));
@@ -235,7 +213,7 @@ class migrate_object_locations extends adhoc_task {
     private function repair_inconsistent(): void {
         global $DB;
 
-        foreach (self::locations() as $location) {
+        foreach (location_query::LEGACY_LOCATIONS as $location) {
             [$infiledir, $inmdlfiles, $inremote] = location_query::bits($location);
             $DB->execute(
                 'UPDATE {tool_objectfs_objects}

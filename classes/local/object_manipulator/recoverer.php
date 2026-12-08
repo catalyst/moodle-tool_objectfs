@@ -26,17 +26,45 @@
 namespace tool_objectfs\local\object_manipulator;
 
 use stdClass;
+use tool_objectfs\local\location_helper;
 
 /**
  * recoverer
  */
 class recoverer extends manipulator {
     /**
+     * Get query name for logging.
+     * @return string
+     */
+    public static function get_query_name(): string {
+        return 'get_recover_candidates';
+    }
+
+    /**
+     * Get candidate objects to recover from error state.
+     * @param stdClass $config Plugin config.
+     * @return array
+     */
+    public static function get_candidates(stdClass $config): array {
+        global $DB;
+        $locationconds = location_helper::bits_to_sql_conditions(
+            OBJECT_LOCATION_IN_MDL_FILES,
+            OBJECT_LOCATION_IN_FILEDIR | OBJECT_LOCATION_IN_REMOTE
+        );
+        $sql = "SELECT contenthash, filesize
+                  FROM {tool_objectfs_objects}
+                 WHERE {$locationconds}";
+        return $DB->get_records_sql($sql, [], 0, $config->batchsize);
+    }
+
+    /**
      * manipulate_object
      * @param stdClass $objectrecord
      * @return int
      */
     public function manipulate_object(stdClass $objectrecord) {
-        return $this->filesystem->get_object_location_from_hash($objectrecord->contenthash);
+        // The recoverer only knows the object is in the objectfs table, not necessarily
+        // in mdl_files, so pass 0 to check all location bits fresh.
+        return $this->filesystem->get_object_location_from_hash($objectrecord->contenthash, 0);
     }
 }

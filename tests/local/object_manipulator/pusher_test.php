@@ -17,7 +17,6 @@
 namespace tool_objectfs\local\object_manipulator;
 
 use tool_objectfs\local\manager;
-use tool_objectfs\local\object_manipulator\candidates\candidates_finder;
 
 /**
  * Tests for object pusher.
@@ -109,7 +108,7 @@ final class pusher_test extends \tool_objectfs\tests\testcase {
 
         $this->pusher->execute([$object]);
 
-        $location = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object->contenthash]);
+        $location = manager::get_location_by_hash($object->contenthash);
         $this->assertEquals(OBJECT_LOCATION_DUPLICATED, $location);
         $this->assertTrue($this->is_locally_readable_by_hash($object->contenthash));
         $this->assertTrue($this->is_externally_readable_by_hash($object->contenthash));
@@ -121,7 +120,7 @@ final class pusher_test extends \tool_objectfs\tests\testcase {
 
         $this->pusher->execute([$object]);
 
-        $location = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object->contenthash]);
+        $location = manager::get_location_by_hash($object->contenthash);
         $this->assertEquals(OBJECT_LOCATION_DUPLICATED, $location);
         $this->assertTrue($this->is_locally_readable_by_hash($object->contenthash));
         $this->assertTrue($this->is_externally_readable_by_hash($object->contenthash));
@@ -133,7 +132,7 @@ final class pusher_test extends \tool_objectfs\tests\testcase {
 
         $this->pusher->execute([$object]);
 
-        $location = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object->contenthash]);
+        $location = manager::get_location_by_hash($object->contenthash);
         $this->assertEquals(OBJECT_LOCATION_EXTERNAL, $location);
         $this->assertFalse($this->is_locally_readable_by_hash($object->contenthash));
         $this->assertTrue($this->is_externally_readable_by_hash($object->contenthash));
@@ -149,7 +148,7 @@ final class pusher_test extends \tool_objectfs\tests\testcase {
         $this->pusher->execute($objects);
 
         foreach ($objects as $object) {
-            $location = $DB->get_field('tool_objectfs_objects', 'location', ['contenthash' => $object->contenthash]);
+            $location = manager::get_location_by_hash($object->contenthash);
             $this->assertEquals(OBJECT_LOCATION_DUPLICATED, $location);
             $this->assertTrue($this->is_locally_readable_by_hash($object->contenthash));
             $this->assertTrue($this->is_externally_readable_by_hash($object->contenthash));
@@ -161,8 +160,7 @@ final class pusher_test extends \tool_objectfs\tests\testcase {
         // Push initial objects so they arnt candidates.
         $config = manager::get_objectfs_config();
         $config->filesystem = get_class($this->filesystem);
-        $finder = new candidates_finder($this->manipulator, $config);
-        $objects = $finder->get();
+        $objects = $this->manipulator::get_candidates($config);
         $this->pusher->execute($objects);
 
         $object = $this->create_local_object();
@@ -173,7 +171,7 @@ final class pusher_test extends \tool_objectfs\tests\testcase {
         $file->pathnamehash = '1234';
         $DB->insert_record('files', $file);
 
-        $objects = $finder->get();
+        $objects = $this->manipulator::get_candidates($config);
 
         $this->assertEquals(1, count($objects));
     }
