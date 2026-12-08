@@ -216,6 +216,6 @@ class test_client extends object_client_base {
      */
     public function supports_object_tagging(): bool {
         global $CFG;
-        return $CFG->phpunit_objectfs_supports_object_tagging;
+        return !empty($CFG->phpunit_objectfs_supports_object_tagging);
     }
 }

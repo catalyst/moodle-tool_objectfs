@@ -22,6 +22,7 @@
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 use core\chart_line;
 use core\chart_series;
 

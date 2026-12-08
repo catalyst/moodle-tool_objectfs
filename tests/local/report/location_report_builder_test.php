@@ -24,7 +24,7 @@
 
 namespace tool_objectfs\local\report;
 
-use tool_objectfs\local\location_query;
+use tool_objectfs\local\location_helper;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -79,7 +79,7 @@ final class location_report_builder_test extends \tool_objectfs\tests\testcase {
     }
 
     /**
-     * Insert a row in {tool_objectfs_objects} with both the legacy location and the location bits populated.
+     * Insert a row in {tool_objectfs_objects} with its location bits populated.
      *
      * @param string $name Name matching the one given to insert_file(), if any.
      * @param int $location OBJECT_LOCATION_* constant.
@@ -87,16 +87,12 @@ final class location_report_builder_test extends \tool_objectfs\tests\testcase {
      */
     private function insert_object(string $name, int $location, ?int $filesize): void {
         global $DB;
-        [$infiledir, $inmdlfiles, $inremote] = location_query::bits($location);
-        $DB->insert_record('tool_objectfs_objects', (object) [
+        $record = (object) array_merge([
             'contenthash' => sha1($name),
             'timeduplicated' => 0,
-            'location' => $location,
             'filesize' => $filesize,
-            'in_filedir' => $infiledir,
-            'in_mdl_files' => $inmdlfiles,
-            'in_remote' => $inremote,
-        ]);
+        ], location_helper::bits_to_columns($location));
+        $DB->insert_record('tool_objectfs_objects', $record);
     }
 
     /**
@@ -110,8 +106,8 @@ final class location_report_builder_test extends \tool_objectfs\tests\testcase {
         $this->insert_object('duplicated', OBJECT_LOCATION_DUPLICATED, 300);
         $this->insert_file('external', 400);
         $this->insert_object('external', OBJECT_LOCATION_EXTERNAL, 400);
-        $this->insert_file('error', 500);
-        $this->insert_object('error', OBJECT_LOCATION_ERROR, 500);
+        $this->insert_file('missing', 500);
+        $this->insert_object('missing', OBJECT_LOCATION_MISSING, 500);
 
         // Zero-size files are excluded from every location except orphaned.
         $this->insert_file('local-zero', 0);
@@ -153,53 +149,19 @@ final class location_report_builder_test extends \tool_objectfs\tests\testcase {
     }
 
     /**
-     * Expected report per migration state.
-     *
-     * Legacy joins {files} (sizes come from there); bits reads only the objects table. So bits skips
-     * files without an object row and counts objects without a file, and a NULL object size adds 0.
-     *
-     * @return array
-     */
-    public static function report_provider(): array {
-        return [
-            'migration flag off (legacy location column)' => [
-                0,
-                [
-                    OBJECT_LOCATION_LOCAL => [3, 350],
-                    OBJECT_LOCATION_DUPLICATED => [1, 300],
-                    OBJECT_LOCATION_EXTERNAL => [2, 460],
-                    OBJECT_LOCATION_ORPHANED => [3, 0],
-                    OBJECT_LOCATION_ERROR => [1, 500],
-                    'total' => [10, 1610],
-                    'filedir' => [0, 0],
-                    'deltab' => [4, 650],
-                ],
-            ],
-            'migration flag on (location bits)' => [
-                1,
-                [
-                    OBJECT_LOCATION_LOCAL => [2, 100],
-                    OBJECT_LOCATION_DUPLICATED => [1, 300],
-                    OBJECT_LOCATION_EXTERNAL => [3, 470],
-                    OBJECT_LOCATION_ORPHANED => [3, 0],
-                    OBJECT_LOCATION_ERROR => [1, 500],
-                    'total' => [10, 1370],
-                    'filedir' => [0, 0],
-                    'deltab' => [3, 400],
-                ],
-            ],
-        ];
-    }
-
-    /**
      * Test per-location counts and sizes, totals and the filedir delta.
-     *
-     * @dataProvider report_provider
-     * @param int $migrationcomplete Value of the locationbitsmigrationcomplete flag.
-     * @param array $expected Expected [count, sum] by datakey.
      */
-    public function test_build_report(int $migrationcomplete, array $expected): void {
-        set_config('locationbitsmigrationcomplete', $migrationcomplete, 'tool_objectfs');
+    public function test_build_report(): void {
+        $expected = [
+            OBJECT_LOCATION_LOCAL => [2, 100],
+            OBJECT_LOCATION_DUPLICATED => [1, 300],
+            OBJECT_LOCATION_EXTERNAL => [3, 470],
+            OBJECT_LOCATION_ORPHANED => [3, 0],
+            OBJECT_LOCATION_MISSING => [1, 500],
+            'total' => [10, 1370],
+            'filedir' => [0, 0],
+            'deltab' => [3, 400],
+        ];
         $this->create_fixtures();
 
         $this->assertEquals($expected, $this->build_rows());
@@ -214,14 +176,11 @@ final class location_report_builder_test extends \tool_objectfs\tests\testcase {
             OBJECT_LOCATION_DUPLICATED => [0, 0],
             OBJECT_LOCATION_EXTERNAL => [0, 0],
             OBJECT_LOCATION_ORPHANED => [0, 0],
-            OBJECT_LOCATION_ERROR => [0, 0],
+            OBJECT_LOCATION_MISSING => [0, 0],
             'total' => [0, 0],
             'filedir' => [0, 0],
             'deltaa' => [0, 0],
         ];
-        foreach ([0, 1] as $migrationcomplete) {
-            set_config('locationbitsmigrationcomplete', $migrationcomplete, 'tool_objectfs');
-            $this->assertEquals($expected, $this->build_rows(), "flag {$migrationcomplete}");
-        }
+        $this->assertEquals($expected, $this->build_rows());
     }
 }
