@@ -27,7 +27,6 @@ namespace tool_objectfs\task;
 
 use tool_objectfs\local\object_manipulator\orphaner;
 
-
 /**
  * [Description orphan_objects]
  */

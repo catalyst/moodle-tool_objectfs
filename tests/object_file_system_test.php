@@ -1443,4 +1443,218 @@ final class object_file_system_test extends tests\testcase {
             $filesystem->normalise_presigned_urls(sprintf($text, ...$embeddedurls))
         );
     }
+
+    /**
+     * Test that get_external_path_from_hash returns the primary path when the file is readable externally.
+     */
+    public function test_get_external_path_from_hash_returns_primary_path_when_readable(): void {
+        $file = $this->create_remote_file();
+        $contenthash = $file->get_contenthash();
+
+        $reflection = new \ReflectionMethod(object_file_system::class, 'get_external_path_from_hash');
+        $reflection->setAccessible(true);
+
+        $expectedpath = $this->filesystem->get_external_client()->get_fullpath_from_hash($contenthash);
+        $actualpath = $reflection->invokeArgs($this->filesystem, [$contenthash]);
+
+        $this->assertEquals($expectedpath, $actualpath);
+    }
+
+    /**
+     * Test that get_external_path_from_hash with checkreadable=false returns the raw path without hook dispatch.
+     */
+    public function test_get_external_path_from_hash_skips_hook_when_checkreadable_false(): void {
+        $fakehash = sha1('nonexistent file content for testing');
+
+        $reflection = new \ReflectionMethod(object_file_system::class, 'get_external_path_from_hash');
+        $reflection->setAccessible(true);
+
+        $hookcalled = false;
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\resolve_external_path::class,
+            function (\tool_objectfs\hook\resolve_external_path $hook) use (&$hookcalled) {
+                $hookcalled = true;
+                $hook->set_resolved_path('/tmp/should_not_be_used');
+            }
+        );
+
+        $expectedpath = $this->filesystem->get_external_client()->get_fullpath_from_hash($fakehash);
+        $actualpath = $reflection->invokeArgs($this->filesystem, [$fakehash, false]);
+
+        $this->assertEquals($expectedpath, $actualpath);
+        $this->assertFalse($hookcalled, 'Hook should not be dispatched when checkreadable is false');
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
+     * Test that get_external_path_from_hash does not dispatch the hook when the fallback setting is disabled.
+     */
+    public function test_get_external_path_from_hash_skips_hook_when_fallback_disabled(): void {
+        set_config('enableexternalreadfallback', '0', 'tool_objectfs');
+        $fakehash = sha1('nonexistent file for disabled fallback test');
+
+        $reflection = new \ReflectionMethod(object_file_system::class, 'get_external_path_from_hash');
+        $reflection->setAccessible(true);
+
+        $hookcalled = false;
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\resolve_external_path::class,
+            function (\tool_objectfs\hook\resolve_external_path $hook) use (&$hookcalled) {
+                $hookcalled = true;
+                $hook->set_resolved_path('/tmp/should_not_be_used');
+            }
+        );
+
+        $expectedpath = $this->filesystem->get_external_client()->get_fullpath_from_hash($fakehash);
+        $actualpath = $reflection->invokeArgs($this->filesystem, [$fakehash, true]);
+
+        $this->assertEquals($expectedpath, $actualpath);
+        $this->assertFalse($hookcalled, 'Hook should not be dispatched when the fallback setting is disabled');
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
+     * Test that get_external_path_from_hash dispatches the hook and uses the resolved path
+     * when the primary path is not readable.
+     */
+    public function test_get_external_path_from_hash_uses_hook_fallback_when_unreadable(): void {
+        set_config('enableexternalreadfallback', '1', 'tool_objectfs');
+
+        // A hash that does not exist in the external store, so the primary path is unreadable.
+        $fakehash = sha1('nonexistent file for hook fallback test');
+
+        $reflection = new \ReflectionMethod(object_file_system::class, 'get_external_path_from_hash');
+        $reflection->setAccessible(true);
+
+        $fallbackpath = make_request_directory() . '/fallback_file.txt';
+        file_put_contents($fallbackpath, 'fallback content');
+
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\resolve_external_path::class,
+            function (\tool_objectfs\hook\resolve_external_path $hook) use ($fallbackpath) {
+                $hook->set_resolved_path($fallbackpath);
+            }
+        );
+
+        $actualpath = $reflection->invokeArgs($this->filesystem, [$fakehash, true]);
+
+        $this->assertEquals($fallbackpath, $actualpath);
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
+     * Test that get_external_path_from_hash ignores empty resolved paths from the hook
+     * and falls back to the primary path.
+     */
+    public function test_get_external_path_from_hash_ignores_empty_hook_resolution(): void {
+        set_config('enableexternalreadfallback', '1', 'tool_objectfs');
+
+        $fakehash = sha1('nonexistent file for empty hook test');
+
+        $reflection = new \ReflectionMethod(object_file_system::class, 'get_external_path_from_hash');
+        $reflection->setAccessible(true);
+
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\resolve_external_path::class,
+            function (\tool_objectfs\hook\resolve_external_path $hook) {
+                $hook->set_resolved_path('');
+            }
+        );
+
+        $expectedpath = $this->filesystem->get_external_client()->get_fullpath_from_hash($fakehash);
+        $actualpath = $reflection->invokeArgs($this->filesystem, [$fakehash, true]);
+
+        $this->assertEquals($expectedpath, $actualpath);
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
+     * Test that get_external_path_from_hash does not dispatch the hook when the primary path IS readable.
+     */
+    public function test_get_external_path_from_hash_no_hook_when_primary_readable(): void {
+        set_config('enableexternalreadfallback', '1', 'tool_objectfs');
+
+        $file = $this->create_remote_file();
+        $contenthash = $file->get_contenthash();
+
+        $reflection = new \ReflectionMethod(object_file_system::class, 'get_external_path_from_hash');
+        $reflection->setAccessible(true);
+
+        $hookcalled = false;
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\resolve_external_path::class,
+            function (\tool_objectfs\hook\resolve_external_path $hook) use (&$hookcalled) {
+                $hookcalled = true;
+                $hook->set_resolved_path('/tmp/should_not_be_used');
+            }
+        );
+
+        $expectedpath = $this->filesystem->get_external_client()->get_fullpath_from_hash($contenthash);
+        $actualpath = $reflection->invokeArgs($this->filesystem, [$contenthash, true]);
+
+        $this->assertEquals($expectedpath, $actualpath);
+        $this->assertFalse($hookcalled, 'Hook should not be dispatched when primary path is readable');
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
+     * Test that a successful push to external dispatches the after_push_to_external hook.
+     */
+    public function test_copy_object_from_local_to_external_dispatches_push_hook(): void {
+        $file = $this->create_local_file();
+        $contenthash = $file->get_contenthash();
+
+        $received = null;
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\after_push_to_external::class,
+            function (\tool_objectfs\hook\after_push_to_external $hook) use (&$received) {
+                $received = $hook;
+            }
+        );
+
+        $this->filesystem->copy_object_from_local_to_external_by_hash($contenthash, 123);
+
+        $this->assertNotNull($received);
+        $this->assertEquals($contenthash, $received->get_contenthash());
+        $this->assertEquals(123, $received->get_filesize());
+        $this->assertEquals($this->get_local_path_from_storedfile($file), $received->get_localpath());
+
+        $hookmanager->phpunit_stop_redirections();
+    }
+
+    /**
+     * Test that a successful pull from external dispatches the after_pull_from_external hook.
+     */
+    public function test_copy_object_from_external_to_local_dispatches_pull_hook(): void {
+        $file = $this->create_remote_file();
+        $contenthash = $file->get_contenthash();
+
+        $received = null;
+        $hookmanager = \core\di::get(\core\hook\manager::class);
+        $hookmanager->phpunit_redirect_hook(
+            \tool_objectfs\hook\after_pull_from_external::class,
+            function (\tool_objectfs\hook\after_pull_from_external $hook) use (&$received) {
+                $received = $hook;
+            }
+        );
+
+        $this->filesystem->copy_object_from_external_to_local_by_hash($contenthash, 456);
+
+        $this->assertNotNull($received);
+        $this->assertEquals($contenthash, $received->get_contenthash());
+        $this->assertEquals(456, $received->get_filesize());
+
+        $hookmanager->phpunit_stop_redirections();
+    }
 }
