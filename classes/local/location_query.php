@@ -16,8 +16,6 @@
 
 namespace tool_objectfs\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Maps legacy location values (the dropped `location` column) to the bit columns, for the async migration.
  *
@@ -51,6 +49,31 @@ class location_query {
         self::LEGACY_DUPLICATED,
         self::LEGACY_EXTERNAL,
     ];
+
+    /**
+     * Whether application queries should use the migrated bit columns.
+     *
+     * @return bool
+     */
+    public static function uses_bits(): bool {
+        return (bool) get_config('tool_objectfs', 'locationbitsmigrationcomplete');
+    }
+
+    /**
+     * Get a SQL condition for a legacy or migrated location.
+     *
+     * @param int $location Legacy location value.
+     * @param string $alias Optional table alias.
+     * @return string
+     */
+    public static function condition(int $location, string $alias = ''): string {
+        if (!self::uses_bits()) {
+            $prefix = $alias === '' ? '' : $alias . '.';
+            return $prefix . 'location = ' . $location;
+        }
+
+        return self::bit_condition($location, $alias);
+    }
 
     /**
      * Get the bit-column values for a legacy location value.
@@ -88,5 +111,30 @@ class location_query {
             $prefix,
             $bits[2]
         );
+    }
+
+    /**
+     * Check whether an object has the expected bit-column values.
+     *
+     * @param \stdClass $object Object record.
+     * @param int $location Legacy location value.
+     * @return bool
+     */
+    public static function matches(\stdClass $object, int $location): bool {
+        [$infiledir, $inmdlfiles, $inremote] = self::bits($location);
+        return isset($object->in_filedir, $object->in_mdl_files, $object->in_remote)
+                && (int) $object->in_filedir === $infiledir
+                && (int) $object->in_mdl_files === $inmdlfiles
+                && (int) $object->in_remote === $inremote;
+    }
+
+    /**
+     * Get the condition for an object not yet present in the objects table.
+     *
+     * @param string $alias Table alias.
+     * @return string
+     */
+    public static function missing(string $alias): string {
+        return self::uses_bits() ? $alias . '.id IS NULL' : $alias . '.location IS NULL';
     }
 }
