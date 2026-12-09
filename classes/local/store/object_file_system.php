@@ -217,8 +217,8 @@ abstract class object_file_system extends \file_system_filedir {
         if ($this->is_file_readable_locally_by_hash($contenthash)) {
             $path = $this->get_local_path_from_hash($contenthash);
         } else {
-            // We assume it is remote, not checking if it's readable.
-            $path = $this->get_external_path_from_hash($contenthash);
+            // Not local, so resolve from external, with fallback to alternative stores.
+            $path = $this->get_external_path_from_hash($contenthash, true);
         }
 
         return $path;
@@ -227,11 +227,33 @@ abstract class object_file_system extends \file_system_filedir {
     /**
      * get_external_path_from_hash
      * @param mixed $contenthash
+     * @param bool $checkreadable When true, and the external read fallback is enabled, checks the path is readable
+     *                            and dispatches the resolve_external_path hook so an alternative store can provide it.
+     *                            Defaults to false to avoid a network round-trip (HEAD request) on every file serve.
      *
      * @return string
      */
-    protected function get_external_path_from_hash($contenthash) {
-        return $this->externalclient->get_fullpath_from_hash($contenthash);
+    protected function get_external_path_from_hash($contenthash, bool $checkreadable = false) {
+        $path = $this->externalclient->get_fullpath_from_hash($contenthash);
+
+        $config = manager::get_objectfs_config();
+        if (!$checkreadable || empty($config->enableexternalreadfallback)) {
+            return $path;
+        }
+
+        error_clear_last();
+        if (!@is_readable($path)) {
+            $hook = new \tool_objectfs\hook\resolve_external_path($contenthash);
+            \core\di::get(\core\hook\manager::class)->dispatch($hook);
+            if ($hook->is_resolved()) {
+                $resolved = $hook->get_resolved_path();
+                if (is_string($resolved) && $resolved !== '') {
+                    return $resolved;
+                }
+            }
+        }
+
+        return $path;
     }
 
     /**
@@ -376,6 +398,9 @@ abstract class object_file_system extends \file_system_filedir {
             if ($success) {
                 chmod($this->get_local_path_from_hash($contenthash), $this->filepermissions);
                 $finallocation = OBJECT_LOCATION_DUPLICATED;
+
+                $hook = new \tool_objectfs\hook\after_pull_from_external($contenthash, $objectsize);
+                \core\di::get(\core\hook\manager::class)->dispatch($hook);
             }
         }
         $this->logger->log_object_move(
@@ -405,6 +430,10 @@ abstract class object_file_system extends \file_system_filedir {
 
             if ($success) {
                 $finallocation = OBJECT_LOCATION_DUPLICATED;
+
+                $localpath = $this->get_local_path_from_hash($contenthash);
+                $hook = new \tool_objectfs\hook\after_push_to_external($contenthash, $objectsize, $localpath);
+                \core\di::get(\core\hook\manager::class)->dispatch($hook);
             }
         }
 
@@ -838,7 +867,7 @@ abstract class object_file_system extends \file_system_filedir {
      */
     protected function copy_from_external_to_local($contenthash) {
         $localpath = $this->get_local_path_from_hash($contenthash);
-        $externalpath = $this->get_external_path_from_hash($contenthash);
+        $externalpath = $this->get_external_path_from_hash($contenthash, true);
 
         return copy($externalpath, $localpath);
     }
