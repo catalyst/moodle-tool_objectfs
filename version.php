@@ -25,9 +25,10 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026102101;      // The current plugin version (Date: YYYYMMDDXX).
-$plugin->release   = 2026102101;      // Same as version.
+$plugin->version   = 2026102102;      // The current plugin version (Date: YYYYMMDDXX).
+$plugin->release   = 2026102102;      // Same as version.
 $plugin->requires  = 2024042200;      // Requires 4.4.
 $plugin->component = "tool_objectfs";
 $plugin->maturity  = MATURITY_STABLE;
 $plugin->supported = [404, 503];
+$plugin->package = 'Catalyst core plugins';
