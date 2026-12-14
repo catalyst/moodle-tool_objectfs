@@ -22,8 +22,11 @@
  * @copyright 2018 Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace tool_objectfs\privacy;
+
 use core_privacy\local\metadata\null_provider;
+
 /**
  * Class provider
  * @package tool_objectfs
