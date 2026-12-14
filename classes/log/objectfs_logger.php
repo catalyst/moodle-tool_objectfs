@@ -83,9 +83,9 @@ abstract class objectfs_logger {
      * @return void
      */
     public function error_log($error) {
-        // @codingStandardsIgnoreStart
+        // phpcs:disable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
         error_log($error);
-        // @codingStandardsIgnoreEnd
+        // phpcs:enable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
     }
 
     /**

@@ -112,9 +112,9 @@ class real_time_logger extends objectfs_logger {
         if ($objectsize > 0) {
             $this->append_size_string($logstring, $objectsize);
         }
-        // @codingStandardsIgnoreStart
+        // phpcs:disable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
         error_log($logstring);
-        // @codingStandardsIgnoreEnd
+        // phpcs:enable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
     }
 
     /**
@@ -132,9 +132,9 @@ class real_time_logger extends objectfs_logger {
         $this->append_location_change_string($logstring, $initallocation, $finallocation);
         $this->append_timing_string($logstring);
         $this->append_size_string($logstring, $objectsize);
-        // @codingStandardsIgnoreStart
+        // phpcs:disable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
         error_log($logstring);
-        // @codingStandardsIgnoreEnd
+        // phpcs:enable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
     }
 
     /**
@@ -148,9 +148,9 @@ class real_time_logger extends objectfs_logger {
     public function log_object_query($queryname, $objectcount, $objectsum = 0) {
         $logstring = "The query action '$queryname' was performed. $objectcount objects were returned";
         $this->append_timing_string($logstring);
-        // @codingStandardsIgnoreStart
+        // phpcs:disable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
         error_log($logstring);
-        // @codingStandardsIgnoreEnd
+        // phpcs:enable moodle.PHP.ForbiddenFunctions.FoundWithAlternative
     }
 
     /**
