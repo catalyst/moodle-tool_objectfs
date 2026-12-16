@@ -972,6 +972,11 @@ final class object_file_system_test extends tests\testcase {
             ['bytes=0-49/100', 100, (object)['rangefrom' => 0, 'rangeto' => 49, 'length' => 50]],
             ['bytes=50-', 100, (object)['rangefrom' => 50, 'rangeto' => 99, 'length' => 50]],
             ['bytes=50-80/100', 100, (object)['rangefrom' => 50, 'rangeto' => 80, 'length' => 31]],
+            // Suffix ranges ask for the last N bytes of the file.
+            ['bytes=-30', 100, (object)['rangefrom' => 70, 'rangeto' => 99, 'length' => 30]],
+            ['bytes=-500', 100, (object)['rangefrom' => 0, 'rangeto' => 99, 'length' => 100]],
+            ['bytes=-6291456', 10485760, (object)['rangefrom' => 4194304, 'rangeto' => 9437183, 'length' => 5242880]],
+            ['bytes=-0', 100, false],
         ];
     }
 
