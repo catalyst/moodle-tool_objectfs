@@ -1185,8 +1185,18 @@ abstract class object_file_system extends \file_system_filedir {
             preg_match('{bytes=(\d+)?-(\d+)?(,)?}i', $range, $matches);
             if (empty($matches[3])) {
                 $ranges = new \stdClass();
-                $ranges->rangefrom = (isset($matches[1])) ? intval($matches[1]) : 0;
-                $ranges->rangeto = (isset($matches[2])) ? intval($matches[2]) : ($filesize - 1);
+                if (isset($matches[2]) && $matches[2] !== '' && (!isset($matches[1]) || $matches[1] === '')) {
+                    // Suffix range like "bytes=-500" asks for the last 500 bytes of the file.
+                    $suffixlength = intval($matches[2]);
+                    if ($suffixlength === 0) {
+                        return false;
+                    }
+                    $ranges->rangefrom = max(0, $filesize - $suffixlength);
+                    $ranges->rangeto = $filesize - 1;
+                } else {
+                    $ranges->rangefrom = (isset($matches[1])) ? intval($matches[1]) : 0;
+                    $ranges->rangeto = (isset($matches[2])) ? intval($matches[2]) : ($filesize - 1);
+                }
                 $ranges->length = $ranges->rangeto - $ranges->rangefrom + 1;
                 if ($ranges->length > 5242880) {
                     // Stream files in 5MB-chunks.
