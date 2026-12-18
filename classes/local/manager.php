@@ -119,6 +119,29 @@ class manager {
     }
 
     /**
+     * Returns a new instance of the file system objectfs should use.
+     *
+     * This is the file system set in $CFG->alternative_file_system_class when that is an objectfs file system,
+     * so background tasks run the same class as web requests. Otherwise, for example when tasks run on a
+     * site where config.php does not set it, it is the class chosen in the objectfs settings.
+     *
+     * @param stdClass|null $config objectfs configuration, loaded if not given
+     * @return object_file_system
+     */
+    public static function get_filesystem(?stdClass $config = null): object_file_system {
+        global $CFG;
+
+        $config ??= self::get_objectfs_config();
+        $class = $config->filesystem;
+        $configured = $CFG->alternative_file_system_class ?? '';
+        if ($configured !== '' && is_subclass_of($configured, object_file_system::class)) {
+            $class = $configured;
+        }
+
+        return new $class();
+    }
+
+    /**
      * get_client
      * @param stdClass $config
      * @return mixed|bool

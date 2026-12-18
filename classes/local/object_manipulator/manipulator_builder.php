@@ -76,7 +76,7 @@ class manipulator_builder {
         if (empty($this->candidates)) {
             return;
         }
-        $filesystem = new $this->config->filesystem();
+        $filesystem = manager::get_filesystem($this->config);
         if (!$filesystem->get_client_availability()) {
             mtrace(get_string('client_not_available', 'tool_objectfs'));
             return;

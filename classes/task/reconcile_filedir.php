@@ -73,7 +73,7 @@ class reconcile_filedir extends task {
         $filesystem = null;
         if (!empty($this->config->filesystem)) {
             try {
-                $filesystem = new $this->config->filesystem();
+                $filesystem = manager::get_filesystem($this->config);
             } catch (\Throwable $e) {
                 mtrace('ObjectFS: Could not instantiate filesystem — will register new files as local only. ' . $e->getMessage());
             }

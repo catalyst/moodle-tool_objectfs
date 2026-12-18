@@ -58,7 +58,7 @@ class delete_orphaned_object_metadata extends task {
 
         if (!empty($this->config->deleteexternal) && $this->config->deleteexternal == TOOL_OBJECTFS_DELETE_EXTERNAL_TRASH) {
             // We need to delete the external files as well as the orphaned data.
-            $filesystem = new $this->config->filesystem();
+            $filesystem = \tool_objectfs\local\manager::get_filesystem($this->config);
 
             // Join with files table to make extra sure we aren't deleting something that already exists.
             $sql = 'SELECT o.*

@@ -52,7 +52,7 @@ $settingslink = \html_writer::link(
 $config = manager::get_objectfs_config();
 $support = false;
 if (!empty($config->filesystem)) {
-    $fs = new $config->filesystem();
+    $fs = manager::get_filesystem($config);
     $support = $fs->supports_presigned_urls();
 }
 if ($support) {

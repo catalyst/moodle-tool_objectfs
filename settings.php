@@ -224,7 +224,7 @@ if ($ADMIN->fulltree) {
     $warningtext = '';
     $signingsupport = false;
     if (!empty($config->filesystem)) {
-        $signingsupport = (new $config->filesystem())->supports_presigned_urls();
+        $signingsupport = \tool_objectfs\local\manager::get_filesystem($config)->supports_presigned_urls();
     }
     if (!method_exists('file_system', 'supports_xsendfile')) {
         $warningtext .= $OUTPUT->notification(get_string('settings:presignedurl:coresupport', 'tool_objectfs'));
