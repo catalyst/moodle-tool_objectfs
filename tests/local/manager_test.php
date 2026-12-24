@@ -132,4 +132,66 @@ final class manager_test extends \tool_objectfs\tests\testcase {
         $actual = manager::get_header($headers, $search);
         $this->assertEquals($expected, $actual);
     }
+
+    /**
+     * Background tasks use the file system set in config.php, so they run the same class as web requests.
+     */
+    public function test_get_filesystem_uses_class_set_in_config_php(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../fixtures/configured_file_system.php');
+
+        $CFG->alternative_file_system_class = '\\tool_objectfs\\tests\\configured_file_system';
+        $config = manager::get_objectfs_config();
+        $config->filesystem = '\\tool_objectfs\\tests\\test_file_system';
+
+        $this->assertInstanceOf(\tool_objectfs\tests\configured_file_system::class, manager::get_filesystem($config));
+    }
+
+    /**
+     * Without an objectfs file system in config.php, the class from the objectfs settings is used.
+     *
+     * @dataProvider get_filesystem_falls_back_provider
+     *
+     * @param string|null $configured Value of $CFG->alternative_file_system_class
+     */
+    public function test_get_filesystem_falls_back_to_setting(?string $configured): void {
+        global $CFG;
+
+        if ($configured === null) {
+            unset($CFG->alternative_file_system_class);
+        } else {
+            $CFG->alternative_file_system_class = $configured;
+        }
+        $config = manager::get_objectfs_config();
+        $config->filesystem = '\\tool_objectfs\\tests\\test_file_system';
+
+        $filesystem = manager::get_filesystem($config);
+        $this->assertSame(\tool_objectfs\tests\test_file_system::class, get_class($filesystem));
+    }
+
+    /**
+     * The saved objectfs settings are loaded when no config is passed in.
+     */
+    public function test_get_filesystem_loads_config_when_not_given(): void {
+        global $CFG;
+
+        unset($CFG->alternative_file_system_class);
+        set_config('filesystem', '\\tool_objectfs\\tests\\test_file_system', 'tool_objectfs');
+
+        $this->assertSame(\tool_objectfs\tests\test_file_system::class, get_class(manager::get_filesystem()));
+    }
+
+    /**
+     * Data provider for test_get_filesystem_falls_back_to_setting().
+     *
+     * @return array
+     */
+    public static function get_filesystem_falls_back_provider(): array {
+        return [
+            'not set' => [null],
+            'empty' => [''],
+            'not an objectfs file system' => ['\\file_system_filedir'],
+            'class does not exist' => ['\\tool_objectfs\\tests\\no_such_file_system'],
+        ];
+    }
 }

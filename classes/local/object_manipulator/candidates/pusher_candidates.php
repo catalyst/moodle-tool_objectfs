@@ -55,7 +55,7 @@ class pusher_candidates extends manipulator_candidates_base {
      * @return array
      */
     public function get_candidates_sql_params() {
-        $filesystem = new $this->config->filesystem();
+        $filesystem = \tool_objectfs\local\manager::get_filesystem($this->config);
         return [
             'maxcreatedtimestamp' => time() - $this->config->minimumage,
             'threshold' => $this->config->sizethreshold,

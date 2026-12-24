@@ -49,7 +49,7 @@ class proxy_range_request extends check {
 
         $signingsupport = false;
         if (!empty($config->filesystem)) {
-            $signingsupport = (new $config->filesystem())->supports_presigned_urls();
+            $signingsupport = \tool_objectfs\local\manager::get_filesystem($config)->supports_presigned_urls();
         }
 
         if (!$client) {
@@ -60,7 +60,7 @@ class proxy_range_request extends check {
         $connstatus = $testconn->success;
 
         if ($connstatus && $signingsupport) {
-            $range = $client->test_range_request(new $config->filesystem());
+            $range = $client->test_range_request(\tool_objectfs\local\manager::get_filesystem($config));
 
             if ($range->result) {
                 return new result(result::OK, get_string('settings:presignedurl:testrangeok', 'tool_objectfs'));

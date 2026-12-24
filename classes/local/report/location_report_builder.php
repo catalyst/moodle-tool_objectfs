@@ -194,7 +194,7 @@ class location_report_builder extends objectfs_report_builder {
         $rowsum = 0;
         if (!empty($config->filesystem)) {
             /** @var object_file_system $filesystem */
-            $filesystem = new $config->filesystem();
+            $filesystem = manager::get_filesystem($config);
 
             $rowcount = $filesystem->get_filedir_count();
             $rowsum = $filesystem->get_filedir_size();
