@@ -16,16 +16,17 @@
 
 namespace tool_objectfs\local\object_manipulator;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\local\manager;
 
 /**
  * Tests for object puller.
  *
- * @covers \tool_objectfs\local\object_manipulator\puller
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(puller::class)]
 final class puller_test extends \tool_objectfs\tests\testcase {
     /** @var string $manipulator */
     protected $manipulator = puller::class;

@@ -16,6 +16,7 @@
 
 namespace tool_objectfs\task;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\local\location_query;
 
 defined('MOODLE_INTERNAL') || die();
@@ -25,11 +26,11 @@ require_once(__DIR__ . '/../../lib.php');
 /**
  * Tests for the location bits migration task.
  *
- * @covers \tool_objectfs\task\migrate_object_locations
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(migrate_object_locations::class)]
 final class migrate_object_locations_test extends \advanced_testcase {
     /**
      * Start from a pre-migration state: empty tables, completion flag off, cursor and progress reset.

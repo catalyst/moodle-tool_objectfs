@@ -16,6 +16,7 @@
 
 namespace tool_objectfs\local\store;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\tests\test_digitalocean_integration_client as digitaloceanclient;
 use tool_objectfs\tests\test_s3_integration_client as s3client;
 use tool_objectfs\tests\test_azure_integration_client as azureclient;
@@ -26,6 +27,8 @@ use tool_objectfs\tests\test_azure_integration_client as azureclient;
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(\tool_objectfs\local\store\s3\client::class)]
+#[CoversClass(\tool_objectfs\local\store\digitalocean\client::class)]
 final class clients_test extends \advanced_testcase {
     /**
      * Data provider for testing s3 client connection.
@@ -55,23 +58,30 @@ final class clients_test extends \advanced_testcase {
     /**
      * Test client without configuration.
      *
-     * @dataProvider s3_client_test_connection_if_not_configured_properly_data_provider
-     * @param array $config Config to test on.
-     * @covers \tool_objectfs\local\store\s3\client
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_s3_client_test_connection_if_not_configured_properly(array $config): void {
-        if (!empty($config)) {
-            $otherproperties = ['expirationtime', 'presignedminfilesize', 'enablepresignedurls', 'signingmethod', 'key_prefix'];
-            $config = (object)$config;
-            foreach ($otherproperties as $name) {
-                $config->$name = '';
+    public function test_s3_client_test_connection_if_not_configured_properly(): void {
+        $provider = self::s3_client_test_connection_if_not_configured_properly_data_provider();
+        foreach ($provider as $casename => $case) {
+            [$config] = $case;
+            if (!empty($config)) {
+                $otherproperties = ['expirationtime', 'presignedminfilesize', 'enablepresignedurls', 'signingmethod', 'key_prefix'];
+                $config = (object)$config;
+                foreach ($otherproperties as $name) {
+                    $config->$name = '';
+                }
             }
-        }
 
-        $s3client = new s3client($config);
-        $testresults = $s3client->test_connection();
-        $this->assertFalse($testresults->success);
-        $this->assertSame(get_string('settings:notconfigured', 'tool_objectfs'), $testresults->details);
+            $s3client = new s3client($config);
+            $testresults = $s3client->test_connection();
+            $this->assertFalse($testresults->success, 'Case ' . $casename);
+            $this->assertSame(
+                get_string('settings:notconfigured', 'tool_objectfs'),
+                $testresults->details,
+                'Case ' . $casename
+            );
+        }
     }
 
     /**
@@ -95,23 +105,30 @@ final class clients_test extends \advanced_testcase {
     /**
      * Test client without configuration.
      *
-     * @dataProvider digitalocean_client_test_connection_if_not_configured_properly_data_provider
-     * @param array $config Config to test on.
-     * @covers \tool_objectfs\local\store\digitalocean\client
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_digitalocean_client_test_connection_if_not_configured_properly(array $config): void {
-        if (!empty($config)) {
-            $otherproperties = ['do_space'];
-            $config = (object)$config;
-            foreach ($otherproperties as $name) {
-                $config->$name = '';
+    public function test_digitalocean_client_test_connection_if_not_configured_properly(): void {
+        $provider = self::digitalocean_client_test_connection_if_not_configured_properly_data_provider();
+        foreach ($provider as $casename => $case) {
+            [$config] = $case;
+            if (!empty($config)) {
+                $otherproperties = ['do_space'];
+                $config = (object)$config;
+                foreach ($otherproperties as $name) {
+                    $config->$name = '';
+                }
             }
-        }
 
-        $s3client = new digitaloceanclient($config);
-        $testresults = $s3client->test_connection();
-        $this->assertFalse($testresults->success);
-        $this->assertSame(get_string('settings:notconfigured', 'tool_objectfs'), $testresults->details);
+            $s3client = new digitaloceanclient($config);
+            $testresults = $s3client->test_connection();
+            $this->assertFalse($testresults->success, 'Case ' . $casename);
+            $this->assertSame(
+                get_string('settings:notconfigured', 'tool_objectfs'),
+                $testresults->details,
+                'Case ' . $casename
+            );
+        }
     }
 
     /**
@@ -141,18 +158,19 @@ final class clients_test extends \advanced_testcase {
 
     /**
      * Tests azure client correctly extracts token expiry time
-     * @param string $sastoken
-     * @param int $expectedtime
-     * @dataProvider azure_client_get_token_expiry_provider
-     * @covers \tool_objectfs\local\store\digitalocean\client
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_azure_client_get_token_expiry(string $sastoken, int $expectedtime): void {
-        $config = (object) [
-            'azure_container' => 'test',
-            'azure_accountname' => 'test',
-            'azure_sastoken' => $sastoken,
-        ];
-        $azureclient = new azureclient($config);
-        $this->assertEquals($expectedtime, $azureclient->get_token_expiry_time());
+    public function test_azure_client_get_token_expiry(): void {
+        foreach (self::azure_client_get_token_expiry_provider() as $casename => $case) {
+            $config = (object) [
+                'azure_container' => 'test',
+                'azure_accountname' => 'test',
+                'azure_sastoken' => $case['sastoken'],
+            ];
+            $azureclient = new azureclient($config);
+            $this->assertEquals($case['expectedtime'], $azureclient->get_token_expiry_time(), 'Case ' . $casename);
+        }
     }
 }

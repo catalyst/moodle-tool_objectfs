@@ -16,14 +16,16 @@
 
 namespace tool_objectfs\local;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 /**
  * Tests for location query helpers.
  *
- * @covers \tool_objectfs\local\location_query
  * @package tool_objectfs
  * @copyright Catalyst IT
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(location_query::class)]
 final class location_query_test extends \tool_objectfs\tests\testcase {
     /**
      * Location values and their expected bit-column representations.
@@ -43,62 +45,71 @@ final class location_query_test extends \tool_objectfs\tests\testcase {
     /**
      * Test location values map to their bit-column values.
      *
-     * @dataProvider location_bits_provider
-     * @param int $location Location value.
-     * @param array $expected Expected bit values.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_bits(int $location, array $expected): void {
-        $this->assertSame($expected, location_query::bits($location));
+    public function test_bits(): void {
+        foreach (self::location_bits_provider() as $casename => $case) {
+            [$location, $expected] = $case;
+            $this->assertSame($expected, location_query::bits($location), 'Case ' . $casename);
+        }
     }
 
     /**
      * Test legacy and bit-column SQL conditions, with and without an alias.
      *
-     * @dataProvider location_bits_provider
-     * @param int $location Location value.
-     * @param array $bits Expected bit values.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_condition(int $location, array $bits): void {
-        set_config('locationbitsmigrationcomplete', 0, 'tool_objectfs');
-        $this->assertSame('location = ' . $location, location_query::condition($location));
-        $this->assertSame('o.location = ' . $location, location_query::condition($location, 'o'));
+    public function test_condition(): void {
+        foreach (self::location_bits_provider() as $casename => $case) {
+            [$location, $bits] = $case;
+            $message = 'Case ' . $casename;
 
-        set_config('locationbitsmigrationcomplete', 1, 'tool_objectfs');
-        $expected = sprintf(
-            'in_filedir = %d AND in_mdl_files = %d AND in_remote = %d',
-            $bits[0],
-            $bits[1],
-            $bits[2]
-        );
-        $expectedaliased = sprintf(
-            'o.in_filedir = %d AND o.in_mdl_files = %d AND o.in_remote = %d',
-            $bits[0],
-            $bits[1],
-            $bits[2]
-        );
-        $this->assertSame($expected, location_query::condition($location));
-        $this->assertSame($expectedaliased, location_query::condition($location, 'o'));
+            set_config('locationbitsmigrationcomplete', 0, 'tool_objectfs');
+            $this->assertSame('location = ' . $location, location_query::condition($location), $message);
+            $this->assertSame('o.location = ' . $location, location_query::condition($location, 'o'), $message);
+
+            set_config('locationbitsmigrationcomplete', 1, 'tool_objectfs');
+            $expected = sprintf(
+                'in_filedir = %d AND in_mdl_files = %d AND in_remote = %d',
+                $bits[0],
+                $bits[1],
+                $bits[2]
+            );
+            $expectedaliased = sprintf(
+                'o.in_filedir = %d AND o.in_mdl_files = %d AND o.in_remote = %d',
+                $bits[0],
+                $bits[1],
+                $bits[2]
+            );
+            $this->assertSame($expected, location_query::condition($location), $message);
+            $this->assertSame($expectedaliased, location_query::condition($location, 'o'), $message);
+        }
     }
 
     /**
      * Test objects match only when their bit columns represent the location.
      *
-     * @dataProvider location_bits_provider
-     * @param int $location Location value.
-     * @param array $bits Expected bit values.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_matches(int $location, array $bits): void {
-        $object = (object) [
-            'in_filedir' => $bits[0],
-            'in_mdl_files' => $bits[1],
-            'in_remote' => $bits[2],
-        ];
-        $this->assertTrue(location_query::matches($object, $location));
+    public function test_matches(): void {
+        foreach (self::location_bits_provider() as $casename => $case) {
+            [$location, $bits] = $case;
+            $message = 'Case ' . $casename;
+            $object = (object) [
+                'in_filedir' => $bits[0],
+                'in_mdl_files' => $bits[1],
+                'in_remote' => $bits[2],
+            ];
+            $this->assertTrue(location_query::matches($object, $location), $message);
 
-        foreach (['in_filedir', 'in_mdl_files', 'in_remote'] as $field) {
-            $incorrectobject = clone $object;
-            $incorrectobject->$field = 1 - $incorrectobject->$field;
-            $this->assertFalse(location_query::matches($incorrectobject, $location));
+            foreach (['in_filedir', 'in_mdl_files', 'in_remote'] as $field) {
+                $incorrectobject = clone $object;
+                $incorrectobject->$field = 1 - $incorrectobject->$field;
+                $this->assertFalse(location_query::matches($incorrectobject, $location), $message . ' field ' . $field);
+            }
         }
     }
 

@@ -16,17 +16,18 @@
 
 namespace tool_objectfs\local\object_manipulator;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\local\manager;
 use tool_objectfs\local\object_manipulator\candidates\candidates_finder;
 
 /**
  * Tests for object orphaner.
  *
- * @covers \tool_objectfs\local\object_manipulator\orphaner
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(orphaner::class)]
 final class orphaner_test extends \tool_objectfs\tests\testcase {
     /** @var string $manipulator */
     protected $manipulator = orphaner::class;

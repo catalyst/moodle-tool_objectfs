@@ -16,17 +16,18 @@
 
 namespace tool_objectfs\local\object_manipulator;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\local\manager;
 use tool_objectfs\local\object_manipulator\candidates\candidates_finder;
 
 /**
  * Tests for object recoverer.
  *
- * @covers \tool_objectfs\local\object_manipulator\recoverer
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(recoverer::class)]
 final class recoverer_test extends \tool_objectfs\tests\testcase {
     /** @var candidates_finder Candidates finder object */
     protected $candidatesfinder;

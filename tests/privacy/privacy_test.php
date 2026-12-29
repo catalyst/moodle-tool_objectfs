@@ -16,6 +16,8 @@
 
 namespace tool_objectfs\privacy;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 /**
  * Privacy test for Objectfs.
  *
@@ -23,8 +25,8 @@ namespace tool_objectfs\privacy;
  * @category   test
  * @copyright  2020 Mikhail Golenkov <mikhailgolenkov@catalyst-au.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \tool_objectfs\privacy\provider
  */
+#[CoversClass(provider::class)]
 final class privacy_test extends \advanced_testcase {
     /**
      * Check the privacy provider implements null_provider.

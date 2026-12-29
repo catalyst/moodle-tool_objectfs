@@ -18,6 +18,8 @@ namespace tool_objectfs\task;
 
 use core\task\manager;
 use moodle_exception;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
 use tool_objectfs\local\tag\tag_manager;
 use tool_objectfs\tests\testcase;
 
@@ -28,8 +30,10 @@ use tool_objectfs\tests\testcase;
  * @author    Matthew Hilton <matthewhilton@catalyst-au.net>
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers    \tool_objectfs\task\update_object_tags
  */
+#[CoversClass(update_object_tags::class)]
+#[CoversMethod(update_object_tags::class, 'get_iteration')]
+#[CoversMethod(update_object_tags::class, 'get_status_badge')]
 final class update_object_tags_test extends testcase {
     /**
      * Creates object with tags needing to be synced
@@ -165,7 +169,6 @@ final class update_object_tags_test extends testcase {
 
     /**
      * Tests get_iteration
-     * @covers \tool_objectfs\task\update_object_tags::get_iteration
      */
     public function test_get_iteration(): void {
         $task = new update_object_tags();
@@ -182,7 +185,6 @@ final class update_object_tags_test extends testcase {
 
     /**
      * Tests getting status badge
-     * @covers \tool_objectfs\task\update_object_tags::get_status_badge
      */
     public function test_get_status_badge(): void {
         // Spawn three tasks and break each one in a different way.

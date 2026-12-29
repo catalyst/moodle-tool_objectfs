@@ -18,6 +18,7 @@ namespace tool_objectfs\check;
 
 use core\check\result;
 use core\task\manager;
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\check\tagging_migration_status;
 use tool_objectfs\task\update_object_tags;
 use tool_objectfs\tests\testcase;
@@ -29,8 +30,8 @@ use tool_objectfs\tests\testcase;
  * @author    Matthew Hilton <matthewhilton@catalyst-au.net>
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers    \tool_objectfs\check\tagging_migration_status
  */
+#[CoversClass(tagging_migration_status::class)]
 final class tagging_migration_status_test extends testcase {
     /**
      * Tests scenario that returns N/A
