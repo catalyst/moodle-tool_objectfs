@@ -18,6 +18,8 @@ namespace tool_objectfs\local;
 
 use coding_exception;
 use moodle_exception;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
 use Throwable;
 use tool_objectfs\local\manager;
 use tool_objectfs\local\tag\environment_source;
@@ -34,10 +36,13 @@ use tool_objectfs\tests\testcase;
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(tag_manager::class)]
+#[CoversClass(environment_source::class)]
+#[CoversMethod(tag_source::class, 'get_identifier')]
+#[CoversMethod(tag_source::class, 'get_value_for_contenthash')]
 final class tagging_test extends testcase {
     /**
      * Tests get_defined_tag_sources
-     * @covers \tool_objectfs\local\tag_manager::get_defined_tag_sources
      */
     public function test_get_defined_tag_sources(): void {
         $sources = tag_manager::get_defined_tag_sources();
@@ -66,38 +71,44 @@ final class tagging_test extends testcase {
 
     /**
      * Tests the source identifier
-     * @param tag_source $source
-     * @dataProvider tag_source_provider
-     * @covers \tool_objectfs\local\tag_source::get_identifier
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_tag_sources_identifier(tag_source $source): void {
-        $count = strlen($source->get_identifier());
+    public function test_tag_sources_identifier(): void {
+        foreach (self::tag_source_provider() as $casename => $case) {
+            $source = $case['source'];
+            $count = strlen($source->get_identifier());
 
-        // Ensure < 32 chars, the max length as defined in our docs.
-        $this->assertLessThan(32, $count);
-        $this->assertGreaterThan(0, $count);
+            // Ensure < 32 chars, the max length as defined in our docs.
+            $this->assertLessThan(32, $count, 'Case ' . $casename);
+            $this->assertGreaterThan(0, $count, 'Case ' . $casename);
+        }
     }
 
     /**
      * Tests the source value
-     * @param tag_source $source
-     * @dataProvider tag_source_provider
-     * @covers \tool_objectfs\local\tag_source::get_value_for_contenthash
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_tag_sources_value(tag_source $source): void {
-        $file = $this->create_duplicated_object('tag source value test ' . $source->get_identifier());
-        $value = $source->get_value_for_contenthash($file->contenthash);
+    public function test_tag_sources_value(): void {
+        foreach (self::tag_source_provider() as $casename => $case) {
+            $source = $case['source'];
+            $file = $this->create_duplicated_object('tag source value test ' . $source->get_identifier());
+            $value = $source->get_value_for_contenthash($file->contenthash);
 
-        // Null value - allowed, but means we cannot test.
-        if (is_null($value)) {
-            return;
+            // Null value - allowed, but means we cannot test.
+            if (is_null($value)) {
+                continue;
+            }
+
+            $count = strlen($value);
+
+            // Ensure < 128 chars, the max length as defined in our docs.
+            $this->assertLessThan(128, $count, 'Case ' . $casename);
+            $this->assertGreaterThan(0, $count, 'Case ' . $casename);
         }
-
-        $count = strlen($value);
-
-        // Ensure < 128 chars, the max length as defined in our docs.
-        $this->assertLessThan(128, $count);
-        $this->assertGreaterThan(0, $count);
     }
 
     /**
@@ -126,31 +137,34 @@ final class tagging_test extends testcase {
 
     /**
      * Tests is_tagging_enabled_and_supported
-     * @param bool $enabledinconfig if tagging feature is turned on
-     * @param bool $supportedbyfs if the filesystem supports tagging
-     * @param bool $expected expected return result
-     * @dataProvider is_tagging_enabled_and_supported_provider
-     * @covers \tool_objectfs\local\tag_manager::is_tagging_enabled_and_supported
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_is_tagging_enabled_and_supported(bool $enabledinconfig, bool $supportedbyfs, bool $expected): void {
+    public function test_is_tagging_enabled_and_supported(): void {
         global $CFG;
-        // Set config.
-        set_config('taggingenabled', $enabledinconfig, 'tool_objectfs');
+        foreach (self::is_tagging_enabled_and_supported_provider() as $casename => $case) {
+            $enabledinconfig = $case['enabledinconfig'];
+            $supportedbyfs = $case['supportedbyfs'];
+            $expected = $case['expected'];
 
-        // Set supported by fs.
-        $config = manager::get_objectfs_config();
-        $config->taggingenabled = $enabledinconfig;
-        $config->enabletasks = true;
-        $config->filesystem = '\\tool_objectfs\\tests\\test_file_system';
-        manager::set_objectfs_config($config);
-        $CFG->phpunit_objectfs_supports_object_tagging = $supportedbyfs;
+            // Set config.
+            set_config('taggingenabled', $enabledinconfig, 'tool_objectfs');
 
-        $this->assertEquals($expected, tag_manager::is_tagging_enabled_and_supported());
+            // Set supported by fs.
+            $config = manager::get_objectfs_config();
+            $config->taggingenabled = $enabledinconfig;
+            $config->enabletasks = true;
+            $config->filesystem = '\\tool_objectfs\\tests\\test_file_system';
+            manager::set_objectfs_config($config);
+            $CFG->phpunit_objectfs_supports_object_tagging = $supportedbyfs;
+
+            $this->assertEquals($expected, tag_manager::is_tagging_enabled_and_supported(), 'Case ' . $casename);
+        }
     }
 
     /**
      * Tests gather_object_tags_for_upload
-     * @covers \tool_objectfs\local\tag_manager::gather_object_tags_for_upload
      */
     public function test_gather_object_tags_for_upload(): void {
         $object = $this->create_duplicated_object('gather tags for upload test');
@@ -164,7 +178,6 @@ final class tagging_test extends testcase {
 
     /**
      * Tests gather_object_tags_for_upload when orphaned
-     * @covers \tool_objectfs\local\tag_manager::gather_object_tags_for_upload
      */
     public function test_gather_object_tags_for_upload_orphaned(): void {
         global $DB;
@@ -183,7 +196,6 @@ final class tagging_test extends testcase {
 
     /**
      * Tests store_tags_locally
-     * @covers \tool_objectfs\local\tag_manager::store_tags_locally
      */
     public function test_store_tags_locally(): void {
         global $DB;
@@ -251,46 +263,55 @@ final class tagging_test extends testcase {
 
     /**
      * Tests get_objects_needing_sync
-     * @param int $location object location
-     * @param int $syncstatus sync status to set on object record
-     * @param bool $expectedneedssync if the object should be included in the return of the function
-     * @dataProvider get_objects_needing_sync_provider
-     * @covers \tool_objectfs\local\tag_manager::get_objects_needing_sync
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_get_objects_needing_sync(int $location, int $syncstatus, bool $expectedneedssync): void {
+    public function test_get_objects_needing_sync(): void {
         global $DB;
 
-        // Create the test object at the required location.
-        switch ($location) {
-            case OBJECT_LOCATION_DUPLICATED:
-                $object = $this->create_duplicated_object('tagging test object duplicated');
-                break;
-            case OBJECT_LOCATION_LOCAL:
-                $object = $this->create_local_object('tagging test object local');
-                break;
-            case OBJECT_LOCATION_EXTERNAL:
-                $object = $this->create_remote_object('tagging test object remote');
-                break;
-            default:
-                throw new coding_exception("Object location not handled in test");
-        }
+        foreach (self::get_objects_needing_sync_provider() as $casename => $case) {
+            $location = $case['location'];
+            $syncstatus = $case['syncstatus'];
+            $expectedneedssync = $case['expectedneedssync'];
 
-        // Set the sync status.
-        $DB->set_field('tool_objectfs_objects', 'tagsyncstatus', $syncstatus, ['id' => $object->id]);
+            // Use unique content per case so each iteration creates its own file and object.
+            $content = 'tagging test object ' . $casename;
 
-        // Check if it is included in the list.
-        $needssync = tag_manager::get_objects_needing_sync(1);
+            // Create the test object at the required location.
+            switch ($location) {
+                case OBJECT_LOCATION_DUPLICATED:
+                    $object = $this->create_duplicated_object($content);
+                    break;
+                case OBJECT_LOCATION_LOCAL:
+                    $object = $this->create_local_object($content);
+                    break;
+                case OBJECT_LOCATION_EXTERNAL:
+                    $object = $this->create_remote_object($content);
+                    break;
+                default:
+                    throw new coding_exception("Object location not handled in test");
+            }
 
-        if ($expectedneedssync) {
-            $this->assertContains($object->contenthash, $needssync);
-        } else {
-            $this->assertNotContains($object->contenthash, $needssync);
+            // Set the sync status.
+            $DB->set_field('tool_objectfs_objects', 'tagsyncstatus', $syncstatus, ['id' => $object->id]);
+
+            // Check if it is included in the list.
+            $needssync = tag_manager::get_objects_needing_sync(1);
+
+            // Remove the object record so it cannot affect later iterations (the list is limited to one result).
+            $DB->delete_records('tool_objectfs_objects', ['id' => $object->id]);
+
+            if ($expectedneedssync) {
+                $this->assertContains($object->contenthash, $needssync, 'Case ' . $casename);
+            } else {
+                $this->assertNotContains($object->contenthash, $needssync, 'Case ' . $casename);
+            }
         }
     }
 
     /**
      * Tests the limit input to get_objects_needing_sync
-     * @covers \tool_objectfs\local\tag_manager::get_objects_needing_sync
      */
     public function test_get_objects_needing_sync_limit(): void {
         global $DB;
@@ -308,7 +329,6 @@ final class tagging_test extends testcase {
 
     /**
      * Test get_tag_source_summary_html
-     * @covers \tool_objectfs\local\tag_manager::get_tag_source_summary_html
      */
     public function test_get_tag_source_summary_html(): void {
         // Quick test just to ensure it generates and nothing explodes.
@@ -318,7 +338,6 @@ final class tagging_test extends testcase {
 
     /**
      * Tests when fails to sync object tags, that the sync status is updated to SYNC_STATUS_ERROR.
-     * @covers \tool_objectfs\local\tag_manager
      */
     public function test_object_tag_sync_error(): void {
         global $CFG, $DB;
@@ -361,7 +380,6 @@ final class tagging_test extends testcase {
 
     /**
      * Tests tag_manger::get_tag_sync_status_summary
-     * @covers \tool_objectfs\local\tag_manager::get_tag_sync_status_summary
      */
     public function test_get_tag_sync_status_summary(): void {
         // Ensure clean slate before test starts.
@@ -403,19 +421,21 @@ final class tagging_test extends testcase {
 
     /**
      * Tests get_sync_status_string
-     * @param int $status
-     * @dataProvider sync_status_provider
-     * @covers \tool_objectfs\local\tag_manager::get_sync_status_string
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_get_sync_status_string(int $status): void {
-        $string = tag_manager::get_sync_status_string($status);
-        // Cheap check to ensure placeholder string not returned.
-        $this->assertStringNotContainsString('[', $string);
+    public function test_get_sync_status_string(): void {
+        foreach (self::sync_status_provider() as $casename => $case) {
+            $status = $case['status'];
+            $string = tag_manager::get_sync_status_string($status);
+            // Cheap check to ensure placeholder string not returned.
+            $this->assertStringNotContainsString('[', $string, 'Case ' . $casename);
+        }
     }
 
     /**
      * Tests get_sync_status_string when an invalid status is provided
-     * @covers \tool_objectfs\local\tag_manager::get_sync_status_string
      */
     public function test_get_sync_status_string_does_not_exist(): void {
         $this->expectException(coding_exception::class);
@@ -425,7 +445,6 @@ final class tagging_test extends testcase {
 
     /**
      * Tests the length of the defined tag source is checked correctly
-     * @covers \tool_objectfs\local\environment_source
      */
     public function test_environment_source_too_long(): void {
         global $CFG;

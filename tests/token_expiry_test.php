@@ -17,6 +17,7 @@
 namespace tool_objectfs;
 
 use core\check\result;
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\check\token_expiry;
 use tool_objectfs\local\manager;
 use tool_objectfs\tests\testcase;
@@ -24,11 +25,11 @@ use tool_objectfs\tests\testcase;
 /**
  * Token expiry check test.
  *
- * @covers \tool_objectfs\check\token_expiry
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(token_expiry::class)]
 final class token_expiry_test extends testcase {
     /**
      * Provides to test_get_result
@@ -56,22 +57,23 @@ final class token_expiry_test extends testcase {
 
     /**
      * Tests getting check result
-     * @param int $expirytime time to use as the tokens expiry
-     * @param int $warnperiod period to set for warning about token expiry
-     * @param string $expectedresult one of the result:: constants that is expected to be returned.
-     * @dataProvider get_result_provider
+     *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_get_result(int $expirytime, int $warnperiod, string $expectedresult): void {
+    public function test_get_result(): void {
         global $CFG;
-        $config = manager::get_objectfs_config();
-        $config->filesystem = '\\tool_objectfs\\tests\\test_file_system';
-        manager::set_objectfs_config($config);
+        foreach (self::get_result_provider() as $casename => $case) {
+            $config = manager::get_objectfs_config();
+            $config->filesystem = '\\tool_objectfs\\tests\\test_file_system';
+            manager::set_objectfs_config($config);
 
-        $CFG->objectfs_phpunit_token_expiry_time = $expirytime;
-        set_config('tokenexpirywarnperiod', $warnperiod, 'tool_objectfs');
+            $CFG->objectfs_phpunit_token_expiry_time = $case['expirytime'];
+            set_config('tokenexpirywarnperiod', $case['warnperiod'], 'tool_objectfs');
 
-        $check = new token_expiry();
-        $result = $check->get_result();
-        $this->assertEquals($expectedresult, $result->get_status());
+            $check = new token_expiry();
+            $result = $check->get_result();
+            $this->assertEquals($case['expectedresult'], $result->get_status(), 'Case ' . $casename);
+        }
     }
 }

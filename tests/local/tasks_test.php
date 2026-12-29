@@ -16,14 +16,16 @@
 
 namespace tool_objectfs\local;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 /**
  * End to end tests for tasks. Make sure all the plumbing is ok.
  *
- * @covers \tool_objectfs\local\manager
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(manager::class)]
 final class tasks_test extends \tool_objectfs\tests\testcase {
     protected function setUp(): void {
         parent::setUp();

@@ -17,6 +17,7 @@
 namespace tool_objectfs;
 
 use coding_exception;
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\local\store\object_file_system;
 use tool_objectfs\local\store\signed_url;
 use tool_objectfs\local\manager;
@@ -27,11 +28,11 @@ use tool_objectfs\tests\test_file_system;
 /**
  * Test basic operations of object file system.
  *
- * @covers \tool_objectfs\local\store\object_file_system
  * @package   tool_objectfs
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(object_file_system::class)]
 final class object_file_system_test extends tests\testcase {
     /**
      * set_externalclient_config
@@ -52,6 +53,41 @@ final class object_file_system_test extends tests\testcase {
 
         // Set new value for externalclient->$key property.
         $property->setValue($externalclientref->getValue($this->filesystem), $value);
+    }
+
+    /** @var array|null Plugin config as it was when the first provider loop iteration started. */
+    private ?array $initialconfig = null;
+
+    /**
+     * Resets the test data so the next iteration of a provider loop starts fresh.
+     *
+     * Removes files and object records created by a previous iteration, restores the plugin config
+     * and recreates the test file system. This approximates the clean state each provider case had
+     * when it ran as a separate test, without using resetAllData() which is not safe mid-test.
+     *
+     * @return void
+     */
+    private function reset_test_state(): void {
+        global $DB;
+
+        if ($this->initialconfig === null) {
+            $this->initialconfig = (array) get_config('tool_objectfs');
+        }
+
+        $DB->delete_records('files', ['component' => 'core', 'filearea' => 'unittest']);
+        $DB->delete_records('tool_objectfs_object_tags');
+        $DB->delete_records('tool_objectfs_objects');
+
+        foreach (array_keys((array) get_config('tool_objectfs')) as $name) {
+            if (!array_key_exists($name, $this->initialconfig)) {
+                unset_config($name, 'tool_objectfs');
+            }
+        }
+        foreach ($this->initialconfig as $name => $value) {
+            set_config($name, $value, 'tool_objectfs');
+        }
+
+        $this->setUp();
     }
 
     public function test_get_remote_path_from_storedfile_returns_local_path_if_local(): void {
@@ -688,39 +724,45 @@ final class object_file_system_test extends tests\testcase {
     /**
      * test_presigned_url_should_redirect_provider
      *
-     * @dataProvider presigned_url_should_redirect_provider
-     * @param mixed $enablepresignedurls enable pre-signed URLs.
-     * @param mixed $presignedminfilesize minimum file size to be redirected to pre-signed URL.
-     * @param bool $result expected result.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
+     *
      * @throws \dml_exception
      */
-    public function test_presigned_url_should_redirect_method_with_data_provider(
-        $enablepresignedurls,
-        $presignedminfilesize,
-        $result
-    ): void {
-        $this->filesystem = new test_file_system();
-        $externalclient = $this->filesystem->get_external_client();
+    public function test_presigned_url_should_redirect_method_with_data_provider(): void {
+        foreach (self::presigned_url_should_redirect_provider() as $casename => $case) {
+            [$enablepresignedurls, $presignedminfilesize, $result] = $case;
+            $message = 'Case ' . $casename;
 
-        if (!$externalclient->support_presigned_urls()) {
-            $this->markTestSkipped('Pre-signed URLs not supported for given storage.');
-        }
+            // Each case starts from a clean database and file system.
+            $this->reset_test_state();
+            $this->filesystem = new test_file_system();
+            $externalclient = $this->filesystem->get_external_client();
 
-        if ($enablepresignedurls !== 'Default') {
-            $this->set_externalclient_config('enablepresignedurls', $enablepresignedurls);
-        }
+            if (!$externalclient->support_presigned_urls()) {
+                $this->markTestSkipped('Pre-signed URLs not supported for given storage.');
+            }
 
-        if ($presignedminfilesize !== 'Default') {
-            $this->set_externalclient_config('presignedminfilesize', $presignedminfilesize);
-        }
+            if ($enablepresignedurls !== 'Default') {
+                $this->set_externalclient_config('enablepresignedurls', $enablepresignedurls);
+            }
 
-        if ($this->filesystem->presigned_url_configured()) {
-            $file = $this->create_local_file('test content');
-            set_config('signingwhitelist', '*', 'tool_objectfs');
-            $this->assertEquals($result, $this->filesystem->presigned_url_should_redirect($file->get_contenthash()));
-            $this->assertEquals($result, $this->filesystem->presigned_url_should_redirect_file($file));
-        } else {
-            $this->assertEquals($result, false);
+            if ($presignedminfilesize !== 'Default') {
+                $this->set_externalclient_config('presignedminfilesize', $presignedminfilesize);
+            }
+
+            if ($this->filesystem->presigned_url_configured()) {
+                $file = $this->create_local_file('test content');
+                set_config('signingwhitelist', '*', 'tool_objectfs');
+                $this->assertEquals(
+                    $result,
+                    $this->filesystem->presigned_url_should_redirect($file->get_contenthash()),
+                    $message
+                );
+                $this->assertEquals($result, $this->filesystem->presigned_url_should_redirect_file($file), $message);
+            } else {
+                $this->assertEquals($result, false, $message);
+            }
         }
     }
 
@@ -755,17 +797,25 @@ final class object_file_system_test extends tests\testcase {
     /**
      * test_is_disallowed_presigned_filearea
      *
-     * @dataProvider is_disallowed_presigned_filearea_provider
-     * @param string $disallowfileareas configured disallowed component|filearea pairs.
-     * @param bool $expected expected result.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      *
      * @return void
      */
-    public function test_is_disallowed_presigned_filearea(string $disallowfileareas, bool $expected): void {
-        set_config('disallowfileareas', $disallowfileareas, 'tool_objectfs');
+    public function test_is_disallowed_presigned_filearea(): void {
+        foreach (self::is_disallowed_presigned_filearea_provider() as $casename => $case) {
+            // Each case starts from a clean database and file system.
+            $this->reset_test_state();
 
-        $file = $this->create_local_file('test content');
-        $this->assertEquals($expected, $this->filesystem->is_disallowed_presigned_filearea($file));
+            set_config('disallowfileareas', $case['disallowfileareas'], 'tool_objectfs');
+
+            $file = $this->create_local_file('test content');
+            $this->assertEquals(
+                $case['expected'],
+                $this->filesystem->is_disallowed_presigned_filearea($file),
+                'Case ' . $casename
+            );
+        }
     }
 
     /**
@@ -839,18 +889,21 @@ final class object_file_system_test extends tests\testcase {
     /**
      * Tests detection and handling of cache control headers.
      *
-     * @dataProvider should_presign_cache_headers_provider
-     * @covers ::should_presign_cache_headers
-     * @param array $headers response headers.
-     * @param bool $expected expected result.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
+     *
      * @return void
      */
-    public function test_should_presign_cache_headers(array $headers, bool $expected): void {
-        set_config('presignpublicurls', 0, 'tool_objectfs');
-        $this->assertSame($expected, $this->filesystem->should_presign_cache_headers($headers));
+    public function test_should_presign_cache_headers(): void {
+        foreach (self::should_presign_cache_headers_provider() as $casename => $case) {
+            $message = 'Case ' . $casename;
 
-        set_config('presignpublicurls', 1, 'tool_objectfs');
-        $this->assertTrue($this->filesystem->should_presign_cache_headers($headers));
+            set_config('presignpublicurls', 0, 'tool_objectfs');
+            $this->assertSame($case['expected'], $this->filesystem->should_presign_cache_headers($case['headers']), $message);
+
+            set_config('presignpublicurls', 1, 'tool_objectfs');
+            $this->assertTrue($this->filesystem->should_presign_cache_headers($case['headers']), $message);
+        }
     }
 
     /**
@@ -907,26 +960,31 @@ final class object_file_system_test extends tests\testcase {
      * Test S3 and DO clients get_expiration_time() method.
      * Available when running integration tests.
      *
-     * @dataProvider get_expiration_time_method_if_supported_provider
-     *
-     * @param int   $expirationsetting Pre-Signed URL expiration time
-     * @param int   $now               Now timestamp
-     * @param mixed $expiresheader     'Expires' header
-     * @param int   $expectedresult    Expiration timestamp for URL
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_get_expiration_time_method_if_supported($expirationsetting, $now, $expiresheader, $expectedresult): void {
-        $this->filesystem = new test_file_system();
-        $externalclient = $this->filesystem->get_external_client();
+    public function test_get_expiration_time_method_if_supported(): void {
+        foreach (self::get_expiration_time_method_if_supported_provider() as $casename => $case) {
+            [$expirationsetting, $now, $expiresheader, $expectedresult] = $case;
 
-        if (!$externalclient->support_presigned_urls()) {
-            $this->markTestSkipped('Pre-signed URLs not supported for given storage.');
+            // Each case uses a fresh file system and external client.
+            $this->filesystem = new test_file_system();
+            $externalclient = $this->filesystem->get_external_client();
+
+            if (!$externalclient->support_presigned_urls()) {
+                $this->markTestSkipped('Pre-signed URLs not supported for given storage.');
+            }
+
+            if ($expirationsetting !== 7200) {
+                $this->set_externalclient_config('expirationtime', $expirationsetting);
+            }
+
+            $this->assertEquals(
+                $expectedresult,
+                $externalclient->get_expiration_time($now, $expiresheader),
+                'Case ' . $casename
+            );
         }
-
-        if ($expirationsetting !== 7200) {
-            $this->set_externalclient_config('expirationtime', $expirationsetting);
-        }
-
-        $this->assertEquals($expectedresult, $externalclient->get_expiration_time($now, $expiresheader));
     }
 
     /**
@@ -978,16 +1036,17 @@ final class object_file_system_test extends tests\testcase {
     /**
      * Test get_valid_http_ranges() returns range object depending on $_SERVER['HTTP_RANGE'] and file size.
      *
-     * @dataProvider get_valid_http_ranges_provider
-     *
-     * @param string $httprangeheader HTTP_RANGE header.
-     * @param int    $filesize        File size.
-     * @param mixed  $expectedresult  Expected result.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_get_valid_http_ranges($httprangeheader, $filesize, $expectedresult): void {
-        $_SERVER['HTTP_RANGE'] = $httprangeheader;
-        $actual = $this->filesystem->get_valid_http_ranges($filesize);
-        $this->assertEquals($expectedresult, $actual);
+    public function test_get_valid_http_ranges(): void {
+        foreach (self::get_valid_http_ranges_provider() as $casename => $case) {
+            [$httprangeheader, $filesize, $expectedresult] = $case;
+
+            $_SERVER['HTTP_RANGE'] = $httprangeheader;
+            $actual = $this->filesystem->get_valid_http_ranges($filesize);
+            $this->assertEquals($expectedresult, $actual, 'Case ' . $casename);
+        }
     }
 
     /**
@@ -1006,25 +1065,34 @@ final class object_file_system_test extends tests\testcase {
     /**
      * Test external client curl_range_request_to_presigned_url() returns expected result.
      *
-     * @dataProvider curl_range_request_to_presigned_url_provider
-     *
-     * @param string $content        File content.
-     * @param mixed  $ranges         Request ranges object.
-     * @param string $expectedresult Expected result.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_curl_range_request_to_presigned_url($content, $ranges, $expectedresult): void {
-        if (!$this->filesystem->get_external_client()->support_presigned_urls()) {
-            $this->markTestSkipped('Pre-signed URLs not supported for given storage.');
+    public function test_curl_range_request_to_presigned_url(): void {
+        foreach (self::curl_range_request_to_presigned_url_provider() as $casename => $case) {
+            [$content, $ranges, $expectedresult] = $case;
+            $message = 'Case ' . $casename;
+
+            // Each case starts from a clean database and file system.
+            $this->reset_test_state();
+
+            if (!$this->filesystem->get_external_client()->support_presigned_urls()) {
+                $this->markTestSkipped('Pre-signed URLs not supported for given storage.');
+            }
+            $file = $this->create_remote_file($content);
+            $externalclient = $this->filesystem->get_external_client();
+            // Test good response.
+            $actual = $externalclient->curl_range_request_to_presigned_url($file->get_contenthash(), $ranges, []);
+            $this->assertEquals($expectedresult, $actual['content'], $message);
+            $this->assertEquals(
+                '206 Partial Content',
+                manager::get_header($actual['responseheaders'], 'HTTP/1.1'),
+                $message
+            );
+            // Test bad response.
+            $actual = $externalclient->curl_range_request_to_presigned_url($file->get_contenthash() . '_fake', $ranges, []);
+            $this->assertEquals('404 Not Found', manager::get_header($actual['responseheaders'], 'HTTP/1.1'), $message);
         }
-        $file = $this->create_remote_file($content);
-        $externalclient = $this->filesystem->get_external_client();
-        // Test good response.
-        $actual = $externalclient->curl_range_request_to_presigned_url($file->get_contenthash(), $ranges, []);
-        $this->assertEquals($expectedresult, $actual['content']);
-        $this->assertEquals('206 Partial Content', manager::get_header($actual['responseheaders'], 'HTTP/1.1'));
-        // Test bad response.
-        $actual = $externalclient->curl_range_request_to_presigned_url($file->get_contenthash() . '_fake', $ranges, []);
-        $this->assertEquals('404 Not Found', manager::get_header($actual['responseheaders'], 'HTTP/1.1'));
     }
 
     /**
@@ -1089,8 +1157,6 @@ final class object_file_system_test extends tests\testcase {
 
     /**
      * Test that add_file_from_path() is fine if manager::update_object_by_hash() throws an exception
-     *
-     * @covers ::add_file_from_path
      */
     public function test_add_file_from_path_update_object_fail(): void {
         global $DB;
@@ -1119,8 +1185,6 @@ final class object_file_system_test extends tests\testcase {
 
     /**
      * Test that add_file_from_string() is fine if manager::update_object_by_hash() throws an exception
-     *
-     * @covers ::add_file_from_string
      */
     public function test_add_file_from_string_update_object_fail(): void {
         global $DB;
@@ -1235,13 +1299,35 @@ final class object_file_system_test extends tests\testcase {
      * Tests push_object_tags when the object is replicated.
      * Tests rules around overriding are correctly applied.
      *
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
+     */
+    public function test_push_object_tags_replicated(): void {
+        foreach (self::push_object_tags_replicated_provider() as $casename => $case) {
+            // Each case starts from a clean database and file system.
+            $this->reset_test_state();
+
+            $this->check_push_object_tags_replicated(
+                'Case ' . $casename,
+                $case['objectenv'],
+                $case['pushenv'],
+                $case['canoverride'],
+                $case['expectedoverride']
+            );
+        }
+    }
+
+    /**
+     * Checks a single case of push_object_tags when the object is replicated.
+     *
+     * @param string $message the case description used as the assertion message.
      * @param string $objectenv the env to set when 'uploading' the object
      * @param string $pushenv the env to set when trying to push new tags
      * @param bool $canoverride if filesystem should be able to overwrite existing objects
      * @param bool $expectedoverride if it was expected that the tags were overwritten.
-     * @dataProvider push_object_tags_replicated_provider
      */
-    public function test_push_object_tags_replicated(
+    private function check_push_object_tags_replicated(
+        string $message,
         string $objectenv,
         string $pushenv,
         bool $canoverride,
@@ -1252,7 +1338,7 @@ final class object_file_system_test extends tests\testcase {
         set_config('taggingenvironment', $objectenv, 'tool_objectfs');
 
         set_config('overwriteobjecttags', $canoverride, 'tool_objectfs');
-        $this->assertEquals($canoverride, tag_manager::can_overwrite_object_tags());
+        $this->assertEquals($canoverride, tag_manager::can_overwrite_object_tags(), $message);
 
         $object = $this->create_duplicated_object('test syncing replicated');
         $testtags = tag_manager::gather_object_tags_for_upload($object->contenthash);
@@ -1262,11 +1348,11 @@ final class object_file_system_test extends tests\testcase {
 
         // Ensure tags are set 'externally'.
         $tags = $this->filesystem->get_external_client()->get_object_tags($object->contenthash);
-        $this->assertCount(count($testtags), $tags);
+        $this->assertCount(count($testtags), $tags, $message);
 
         // But tags will not be stored locally (yet).
         $localtags = $DB->get_records('tool_objectfs_object_tags', ['objectid' => $object->id]);
-        $this->assertCount(0, $localtags);
+        $this->assertCount(0, $localtags, $message);
 
         set_config('taggingenvironment', $pushenv, 'tool_objectfs');
 
@@ -1281,27 +1367,27 @@ final class object_file_system_test extends tests\testcase {
         if ($expectedoverride) {
             // If can override, we expect it to be overwritten by the tags defined in the sources.
             $expectednum = count(tag_manager::get_defined_tag_sources());
-            $this->assertCount($expectednum, $localtags);
+            $this->assertCount($expectednum, $localtags, $message);
 
             // Also expect the external store to be updated.
-            $this->assertCount($expectednum, $externaltags);
+            $this->assertCount($expectednum, $externaltags, $message);
 
             // Tag push time should be set, since it actually pushed the tags.
-            $this->assertNotEquals(0, $time);
+            $this->assertNotEquals(0, $time, $message);
         } else {
             // If cannot overwrite, no tags should be synced.
-            $this->assertCount(0, $localtags);
+            $this->assertCount(0, $localtags, $message);
 
             // External store should not be changed.
-            $this->assertCount(count($testtags), $externaltags);
+            $this->assertCount(count($testtags), $externaltags, $message);
 
             // The tag last push time should remain unchanged, since it didn't actually push any tags.
-            $this->assertEquals(0, $time);
+            $this->assertEquals(0, $time, $message);
         }
 
         // Ensure status changed to not needing sync.
         $object = $DB->get_record('tool_objectfs_objects', ['contenthash' => $object->contenthash]);
-        $this->assertEquals($object->tagsyncstatus, tag_manager::SYNC_STATUS_COMPLETE);
+        $this->assertEquals($object->tagsyncstatus, tag_manager::SYNC_STATUS_COMPLETE, $message);
     }
 
     /**
@@ -1395,12 +1481,23 @@ final class object_file_system_test extends tests\testcase {
     /**
      * Test rewriting pre-signed URLs to pluginfiles.
      *
-     * @dataProvider normalise_presigned_urls_provider
-     * @covers ::normalise_presigned_urls
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
+     */
+    public function test_normalise_presigned_urls(): void {
+        foreach (self::normalise_presigned_urls_provider() as $casename => $case) {
+            [$config] = $case;
+            $this->check_normalise_presigned_urls('Case ' . $casename, $config);
+        }
+    }
+
+    /**
+     * Checks a single case of rewriting pre-signed URLs to pluginfiles.
      *
+     * @param string $message the case description used as the assertion message.
      * @param array $config
      */
-    public function test_normalise_presigned_urls(array $config): void {
+    private function check_normalise_presigned_urls(string $message, array $config): void {
         global $ME;
 
         $presignedurl = $config['presignedurl'] ?? 'https://presigned.url/x?param1=val1&param2=val2';
@@ -1425,7 +1522,7 @@ final class object_file_system_test extends tests\testcase {
 
             // Verify that origin is added as an anchor when creating signed urls.
             $anchor = $anchorprop->getValue($fullurl);
-            $this->assertEquals($prefix . $pluginfile, $anchor);
+            $this->assertEquals($prefix . $pluginfile, $anchor, $message);
 
             // Moodle url automatically encodes the fragment as RFC 3986, which we should keep for the link.
             $fragment = (string)parse_url($fullurl->out(), PHP_URL_FRAGMENT);
@@ -1440,7 +1537,8 @@ final class object_file_system_test extends tests\testcase {
         // Verify that embedded pre-signed urls are converted back to the original pluginfiles.
         $this->assertEquals(
             sprintf($text, ...$expectedurls),
-            $filesystem->normalise_presigned_urls(sprintf($text, ...$embeddedurls))
+            $filesystem->normalise_presigned_urls(sprintf($text, ...$embeddedurls)),
+            $message
         );
     }
 }

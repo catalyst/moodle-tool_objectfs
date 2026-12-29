@@ -25,11 +25,12 @@
 
 namespace tool_objectfs\local\report;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 /**
  * File status report tests.
- *
- * @covers \tool_objectfs\local\report\objectfs_report
  */
+#[CoversClass(objectfs_report::class)]
 final class object_status_test extends \tool_objectfs\tests\testcase {
     /**
      * Clean up after each test.
@@ -190,18 +191,16 @@ final class object_status_test extends \tool_objectfs\tests\testcase {
     /**
      * Test add_barchart() returns correct HTML string.
      *
-     * @dataProvider object_status_add_barchart_method_provider
-     *
-     * @param  int    $value     Table cell value
-     * @param  int    $max       Maximum value for a given column
-     * @param  string $type      Column type (count, size or runningsize)
-     * @param  int    $precision The optional number of decimal digits to round to
-     * @param  string $expected  Expected result
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_object_status_add_barchart_method($value, $max, $type, $precision, $expected): void {
-        $table = new object_status_history_table('location', 0);
-        $actual = $table->add_barchart($value, '', $max, $type, $precision);
-        $this->assertEquals($expected, $actual);
+    public function test_object_status_add_barchart_method(): void {
+        foreach (self::object_status_add_barchart_method_provider() as $casename => $case) {
+            [$value, $max, $type, $precision, $expected] = $case;
+            $table = new object_status_history_table('location', 0);
+            $actual = $table->add_barchart($value, '', $max, $type, $precision);
+            $this->assertEquals($expected, $actual, 'Case ' . $casename);
+        }
     }
 
     /**
@@ -224,15 +223,16 @@ final class object_status_test extends \tool_objectfs\tests\testcase {
     /**
      * Test get_size_range_from_logsize() returns correct HTML string.
      *
-     * @dataProvider object_status_get_size_range_from_logsize_provider
-     *
-     * @param  string $logsize   Log size to be ranged
-     * @param  string $expected  Expected result
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_object_status_get_size_range_from_logsize($logsize, $expected): void {
-        $table = new object_status_history_table('location', 0);
-        $actual = $table->get_size_range_from_logsize($logsize);
-        $this->assertEquals($expected, $actual);
+    public function test_object_status_get_size_range_from_logsize(): void {
+        foreach (self::object_status_get_size_range_from_logsize_provider() as $casename => $case) {
+            [$logsize, $expected] = $case;
+            $table = new object_status_history_table('location', 0);
+            $actual = $table->get_size_range_from_logsize($logsize);
+            $this->assertEquals($expected, $actual, 'Case ' . $casename);
+        }
     }
 
     /**

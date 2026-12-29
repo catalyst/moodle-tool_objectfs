@@ -16,18 +16,19 @@
 
 namespace tool_objectfs\task;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\tests\testcase;
 use tool_objectfs\task\reconcile_filedir;
 
 /**
  * Test the reconcile_filedir scheduled task.
  *
- * @covers \tool_objectfs\task\reconcile_filedir
  * @package   tool_objectfs
  * @author    Alex Damsted <alexdamsted@catalyst-au.net>
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(reconcile_filedir::class)]
 final class task_reconcile_filedir_test extends testcase {
     public function test_reconcile_filedir_behaviours(): void {
         global $DB, $CFG;

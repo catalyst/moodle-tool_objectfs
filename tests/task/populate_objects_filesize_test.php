@@ -16,6 +16,8 @@
 
 namespace tool_objectfs\task;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 /**
  * Test adhoc-task populate_objects_filesize.
  *
@@ -23,8 +25,8 @@ namespace tool_objectfs\task;
  * @author     Andrew Madden <andrewmadden@catalyst-au.net>
  * @copyright  2022 Catalyst IT
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \tool_objectfs\task\populate_objects_filesize
  */
+#[CoversClass(populate_objects_filesize::class)]
 final class populate_objects_filesize_test extends \tool_objectfs\tests\testcase {
     /**
      * Test multiple objects have their filesize updated.

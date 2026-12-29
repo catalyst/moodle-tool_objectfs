@@ -24,6 +24,7 @@
 
 namespace tool_objectfs\local\report;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\local\location_query;
 
 defined('MOODLE_INTERNAL') || die();
@@ -32,9 +33,8 @@ require_once(__DIR__ . '/../../../lib.php');
 
 /**
  * Location report builder tests, with the location bits migration flag off and on.
- *
- * @covers \tool_objectfs\local\report\location_report_builder
  */
+#[CoversClass(location_report_builder::class)]
 final class location_report_builder_test extends \tool_objectfs\tests\testcase {
     /**
      * Start from empty tables and no configured filesystem, so the filedir stats are deterministic (always 0).
@@ -194,15 +194,22 @@ final class location_report_builder_test extends \tool_objectfs\tests\testcase {
     /**
      * Test per-location counts and sizes, totals and the filedir delta.
      *
-     * @dataProvider report_provider
-     * @param int $migrationcomplete Value of the locationbitsmigrationcomplete flag.
-     * @param array $expected Expected [count, sum] by datakey.
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_build_report(int $migrationcomplete, array $expected): void {
-        set_config('locationbitsmigrationcomplete', $migrationcomplete, 'tool_objectfs');
-        $this->create_fixtures();
+    public function test_build_report(): void {
+        global $DB;
+        foreach (self::report_provider() as $casename => $case) {
+            [$migrationcomplete, $expected] = $case;
+            // Start each case from empty tables, as setUp() does for each test.
+            $DB->delete_records('files');
+            $DB->delete_records('tool_objectfs_objects');
 
-        $this->assertEquals($expected, $this->build_rows());
+            set_config('locationbitsmigrationcomplete', $migrationcomplete, 'tool_objectfs');
+            $this->create_fixtures();
+
+            $this->assertEquals($expected, $this->build_rows(), 'Case ' . $casename);
+        }
     }
 
     /**

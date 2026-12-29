@@ -18,6 +18,7 @@ namespace tool_objectfs\task;
 
 use advanced_testcase;
 use core\task\manager;
+use PHPUnit\Framework\Attributes\CoversMethod;
 
 /**
  * Tests trigger_update_object_tags
@@ -27,10 +28,10 @@ use core\task\manager;
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversMethod(trigger_update_object_tags::class, 'execute')]
 final class trigger_update_object_tags_test extends advanced_testcase {
     /**
      * Tests executing scheduled task.
-     * @covers \tool_objectfs\task\trigger_update_object_tags::execute
      */
     public function test_execute(): void {
         $this->resetAfterTest();

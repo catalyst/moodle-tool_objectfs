@@ -21,16 +21,16 @@
  * @author    Mikhail Golenkov <mikhailgolenkov@catalyst-au.net>
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \tool_objectfs\local\manager
  */
 
 namespace tool_objectfs\local;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 /**
  * tool_objectfs manager class tests.
- *
- * @covers \tool_objectfs\local\manager
  */
+#[CoversClass(manager::class)]
 final class manager_test extends \tool_objectfs\tests\testcase {
     /**
      * Data provider for test_all_extensions_whitelisted().
@@ -50,17 +50,20 @@ final class manager_test extends \tool_objectfs\tests\testcase {
     /**
      * Test all_extensions_whitelisted().
      *
-     * @dataProvider all_extensions_whitelisted_provider
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      *
-     * @param  mixed  $signingwhitelist  Config setting
-     * @param  bool   $result            Expected result
      * @throws \dml_exception
      */
-    public function test_all_extensions_whitelisted($signingwhitelist, $result): void {
-        if (isset($signingwhitelist)) {
-            set_config('signingwhitelist', $signingwhitelist, 'tool_objectfs');
+    public function test_all_extensions_whitelisted(): void {
+        foreach (self::all_extensions_whitelisted_provider() as $casename => $case) {
+            [$signingwhitelist, $result] = $case;
+            unset_config('signingwhitelist', 'tool_objectfs');
+            if (isset($signingwhitelist)) {
+                set_config('signingwhitelist', $signingwhitelist, 'tool_objectfs');
+            }
+            $this->assertEquals($result, manager::all_extensions_whitelisted(), 'Case ' . $casename);
         }
-        $this->assertEquals($result, manager::all_extensions_whitelisted());
     }
 
     /**
@@ -83,18 +86,20 @@ final class manager_test extends \tool_objectfs\tests\testcase {
     /**
      * Test is_extension_whitelisted().
      *
-     * @dataProvider is_extension_whitelisted_provider
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      *
-     * @param  mixed   $signingwhitelist  Config setting
-     * @param  string  $filename          File name
-     * @param  bool    $result            Expected result
      * @throws \dml_exception
      */
-    public function test_is_extension_whitelisted($signingwhitelist, $filename, $result): void {
-        if (isset($signingwhitelist)) {
-            set_config('signingwhitelist', $signingwhitelist, 'tool_objectfs');
+    public function test_is_extension_whitelisted(): void {
+        foreach (self::is_extension_whitelisted_provider() as $casename => $case) {
+            [$signingwhitelist, $filename, $result] = $case;
+            unset_config('signingwhitelist', 'tool_objectfs');
+            if (isset($signingwhitelist)) {
+                set_config('signingwhitelist', $signingwhitelist, 'tool_objectfs');
+            }
+            $this->assertEquals($result, manager::is_extension_whitelisted($filename), 'Case ' . $casename);
         }
-        $this->assertEquals($result, manager::is_extension_whitelisted($filename));
     }
 
     /**
@@ -122,14 +127,14 @@ final class manager_test extends \tool_objectfs\tests\testcase {
     /**
      * Test get_header() method.
      *
-     * @dataProvider get_header_provider
-     *
-     * @param  array   $headers     Headers
-     * @param  string  $search      What we are searching for
-     * @param  bool    $expected    Expected result
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the provider is iterated directly
+     * rather than via #[DataProvider].
      */
-    public function test_get_header($headers, $search, $expected): void {
-        $actual = manager::get_header($headers, $search);
-        $this->assertEquals($expected, $actual);
+    public function test_get_header(): void {
+        foreach (self::get_header_provider() as $casename => $case) {
+            [$headers, $search, $expected] = $case;
+            $actual = manager::get_header($headers, $search);
+            $this->assertEquals($expected, $actual, 'Case ' . $casename);
+        }
     }
 }

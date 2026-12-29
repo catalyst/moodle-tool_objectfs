@@ -17,6 +17,7 @@
 namespace tool_objectfs\check;
 
 use core\check\result;
+use PHPUnit\Framework\Attributes\CoversClass;
 use tool_objectfs\check\tagging_sync_status;
 use tool_objectfs\local\tag\tag_manager;
 use tool_objectfs\tests\testcase;
@@ -28,8 +29,8 @@ use tool_objectfs\tests\testcase;
  * @author    Matthew Hilton <matthewhilton@catalyst-au.net>
  * @copyright Catalyst IT
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers    \tool_objectfs\check\tagging_sync_status
  */
+#[CoversClass(tagging_sync_status::class)]
 final class tagging_sync_status_test extends testcase {
     /**
      * Tests scenario that returns N/A
